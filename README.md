@@ -234,14 +234,21 @@ To update a service:
 - Pull it on the production machine
 - Deploy it
 
-As an example, below we update the backend on a development machine:
+Publishing a tagged GitHub release builds the `backend` service using
+`docker-compose-prod-build.yaml` and pushes the image to GHCR. The workflow
+strips the leading `v` from the release tag, so a release tagged `v1.10.0`
+publishes `ghcr.io/nismod/gri-backend:1.10.0`. Use the image tag when updating
+the production deployment.
+
+Pull requests and pushes to `main` build `ghcr.io/nismod/gri-backend:latest`.
+Pushes to `main` and pull requests from branches in this repository publish the
+image to GHCR. Fork and Dependabot pull requests build the image only.
+
+To build and push the backend manually from a development machine:
 
 ```bash
-# Edit docker-compose-prod-build.yaml image version:
-#     image: ghcr.io/nismod/gri-backend:1.10.0
-
 # Build
-docker compose -f docker-compose-prod-build.yaml build backend
+GRI_BACKEND_TAG=1.10.0 docker compose -f docker-compose-prod-build.yaml build backend
 
 # Log in to the container registry
 # see: https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry
