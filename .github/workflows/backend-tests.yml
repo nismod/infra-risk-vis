@@ -38,9 +38,9 @@ jobs:
       PGPASSWORD: password
       PGDATABASE: gri_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7.1.0
         with:
           # as backend/Dockerfile; the contract test needs >= 3.13
           python-version: "3.13"
