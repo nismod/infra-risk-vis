@@ -9,9 +9,8 @@ parameters and JSON layouts differ per dataset:
     ladder   /metrics/{dataset}/{iso3}/ladder/{adm_id}?   -> {unit, return_periods: {...}}
 
 Dataset ids are the cube's (contract C2) ids. Where an upstream route spells a
-dataset differently, `Dataset.upstream` holds the upstream path (only the
-concentration curves: `concentration-curves`); the scrape loader and the legacy
-routes use `Dataset.path` at the upstream edge and the id everywhere else.
+dataset differently, `Dataset.upstream` holds the upstream path; the id
+identifies the dataset in the cube.
 
 Each dataset is described once, declaratively, and the description is used in
 both directions:
@@ -41,6 +40,9 @@ from typing import Callable
 
 RP = "return_period_years"
 FLOOD = "flood"
+
+DEMOGRAPHIC_GROUPS = ("total", "female", "male", "infant", "schoolage", "working", "childbearing", "elderly")
+ACCESSIBILITY_THRESHOLDS = ("15", "30", "60", "120")
 
 URBANISATION_CODES = {
     "urban_centre": "30", "dense_urban": "23", "semi_dense_urban_area": "22", "suburban_area": "21",
@@ -135,6 +137,7 @@ class Dataset:
     # display_mode=percentage: value as % of the sum of these assignments (derived, not stored).
     percent_of: tuple[dict, ...] = ()
     upstream: str | None = None                      # the upstream route's dataset path, where it differs from id
+    profile_members: dict[str, tuple[str, ...]] = field(default_factory=dict)  # complete, unfiltered fact bag
 
     @property
     def path(self) -> str:
@@ -229,7 +232,6 @@ def outcome(id: str, cost_metric: str, scenario_dims: tuple[str, ...], cost_boun
     profile = [
         T("economic.{sector}.{adaptation_state}", {"metric": "average_annual_loss"}),
         T("social.{wealth_group}.{adaptation_state}", {"metric": "average_annual_flood_exposure"}),
-        T("concentration_index.{adaptation_state}", {"metric": "concentration_index"}),
     ]
     if cost_bounds:
         profile += [T(f"cost_{key}", {"metric": cost_metric, "cost_bound": bound})
@@ -282,7 +284,8 @@ DATASETS: dict[str, Dataset] = {d.id: d for d in [
     *[Dataset(
         f"exposure/{layer}", {"count": (), "per_100k": ("demographic_group",)},
         params={"metric": "metric", "demographic_group": "demographic_group"},
-        profile=[T("{metric:count|per_100k}")],
+        profile=[T("count", {"metric": "count"}), T("per_100k.{demographic_group}", {"metric": "per_100k"})],
+        profile_members={"demographic_group": DEMOGRAPHIC_GROUPS},
     ) for layer in ("healthcare-facilities", "educational-facilities")],
     Dataset(
         "vulnerability/relative-wealth-index", {"rwi": ("rwi_measure",)},
@@ -302,8 +305,12 @@ DATASETS: dict[str, Dataset] = {d.id: d for d in [
          for m, extra in (("travel_time_avg", ()), ("pop_within_threshold", ("travel_time_threshold_min",)))},
         params={"facility": "facility_type", "mode": "travel_mode", "demographic_group": "demographic_group",
                 "metric": travel_metric},
-        profile=[T("travel_time_avg", {"metric": "travel_time_avg"}),
-                 T("pop_within_{travel_time_threshold_min}min", {"metric": "pop_within_threshold"})],
+        profile=[T("{facility_type}.{travel_mode}.{demographic_group}.travel_time_avg", {"metric": "travel_time_avg"}),
+                 T("{facility_type}.{travel_mode}.{demographic_group}.pop_within_{travel_time_threshold_min}min",
+                   {"metric": "pop_within_threshold"})],
+        profile_members={"facility_type": ("hospitals", "schools"), "travel_mode": ("walking", "motorised"),
+                         "demographic_group": DEMOGRAPHIC_GROUPS,
+                         "travel_time_threshold_min": ACCESSIBILITY_THRESHOLDS},
     ),
     Dataset(
         "risk/population",
@@ -372,9 +379,8 @@ DATASETS: dict[str, Dataset] = {d.id: d for d in [
             ("urbanisation_threshold", "design_return_period_years"), cost_bounds=True),
 ]}
 
-# Concentration curves: national Lorenz-type curves of flood exposure by wealth. Upstream serves them at
-# /metrics/concentration-curves/{iso3}; the cube (C2) id is adaptation-outcomes/concentration-curves. The
-# upstream `hazard=flood` and `model=jrc` are the same for every curve, so they are not dimensions.
+# National Lorenz-type curves of flood exposure by wealth. Hazard (flood) and
+# model (jrc) are the same for every curve.
 CURVES = Dataset(
     "adaptation-outcomes/concentration-curves",
     {"cumulative_exposure_share": ("scenario", "urbanisation_threshold", "design_return_period_years")},
@@ -384,7 +390,6 @@ CURVES = Dataset(
                 "urbanisation_threshold": {c: u for u, c in URBANISATION_CODES.items()}[code]},
             "design_return_period_years": "design_return_period_years"},
 )
-CURVE_ECHO = ("hazard", "model", "scenario")
 
 # Keys in profile/ladder bodies that identify the place or echo the request.
 STRUCTURAL = {"adm_id", "name", "unit"}

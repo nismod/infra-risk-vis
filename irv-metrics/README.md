@@ -146,21 +146,6 @@ than A's rounding to 3 decimals (the CSVs' precision) apart; `--wind-bands`
 checks B's wind bands against differences of A's thresholds. Exit 0 when
 identical.
 
-### From the scrape
-
-The scrape follows the upstream API's names (`specs.py`); it writes the config's
-ids (the upstream `concentration-curves` path is
-`adaptation-outcomes/concentration-curves`) and does not store the curves'
-upstream `hazard=flood`. It seeds the structure from `--config` (default
-`config/gri`), which must define `cgaz-6.0.0`. A scraped unit that differs from
-the config's is a warning (the legacy routes render the config's units); a
-series the config does not allow fails the country (exit 1).
-
-The scrape loader prints, per country, how many facts it found, how many were reached
-through more than one response, any conflicts between them, any JSON leaves the
-mapping could not place, and whether published percentages match the derivation
-rule. It stops nothing on a warning; read the output. After a reload the API picks
-up the new data within 5 seconds.
 
 ## API
 
@@ -187,9 +172,7 @@ curl 'localhost:8001/v1/countries/KEN/datasets/exposure/population/values?level=
 
 - **Catalogue and data.** `getCatalogue` is built from the YAML config
   (`irv_metrics.config.load_catalogue`); the database supplies the countries,
-  coverage, series ids and values. Dataset ids are the config's: the scrape
-  stores the curves as `concentration-curves` with a `hazard` member, which
-  `/v1` maps to `adaptation-outcomes/concentration-curves` and ignores.
+  coverage, series ids and values.
 - **Filters.** Every query parameter other than `level`, `metric`, `set` and
   `area_id` is a dimension. `values` and `curve` need the complete assignment of
   one series (dimensions the metric is not keyed by are ignored); `areas` takes
@@ -232,9 +215,18 @@ GET /boundaries/{iso3}/{level}
 GET /metrics/{family}/{layer}/{iso3}/{level}?...
 GET /metrics/{family}/{layer}/{iso3}/profile/{adm_id}?...
 GET /metrics/{family}/{layer}/{iso3}/ladder/{adm_id}?...
-GET /metrics/concentration-curves/{iso3}?...
+GET /metrics/concentration/{iso3}?hazard=flood&model=jrc&scenario=baseline_protected
 GET /downloads/{ISO3}/{ISO3}_adm{1|2}_{card_slug}_metrics.csv
 ```
+
+The concentration response pairs national curve points with the published concentration index.
+Use `adapted_scenario=dry_proofing` to add an adapted curve, index, and published change.
+Relocation (`relocation`) requires `urbanisation_threshold_code`. Flood protection
+(`flood_protection`) requires that code and `design_return_period_years`.
+
+Accessibility profiles group facts by facility, travel mode, and demographic group.
+Healthcare and educational facility profiles return the total count and a `per_100k`
+fact for each demographic group. Both profile bags include null facts for unpublished values.
 
 Downloads are generated from the cube (one row per area and series, canonical
 dimension columns). The original API served the published research CSVs as-is;

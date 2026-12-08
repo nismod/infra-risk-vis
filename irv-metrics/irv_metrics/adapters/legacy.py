@@ -5,7 +5,7 @@ rendered from the cube through irv_metrics.specs.
     GET /metrics/{family}/{layer}/{iso3}/{level}?...
     GET /metrics/{family}/{layer}/{iso3}/profile/{adm_id}?...
     GET /metrics/{family}/{layer}/{iso3}/ladder/{adm_id}?...
-    GET /metrics/concentration-curves/{iso3}?...
+    GET /metrics/concentration/{iso3}?...
     GET /downloads/{ISO3}/{ISO3}_adm{1|2}_{card_slug}_metrics.csv
 
 The prototype web app uses this until it is ported to /v1, when we can delete
@@ -15,14 +15,16 @@ from __future__ import annotations
 
 import csv
 import io
+from itertools import product
 import re
 import time
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
 from .. import queries
-from ..specs import CURVE_ECHO, CURVES, DATASETS, Dataset, MappingError, fill
+from ..specs import CURVES, DATASETS, URBANISATION_CODES, Dataset, MappingError, fill
 
 
 class Catalog:
@@ -89,8 +91,9 @@ def create_router(pool) -> tuple[APIRouter, Catalog]:
         return code
 
     def area(iso3: str, adm_id: str) -> tuple[str, int, str]:
+        code = country(iso3)
         found = catalog.areas.get((queries.CGAZ, adm_id))
-        if found is None or found[0] != country(iso3):
+        if found is None or found[0] != code:
             fail(404, "unknown_area", f"No area {adm_id} in {iso3}")
         return found
 
@@ -150,19 +153,52 @@ def create_router(pool) -> tuple[APIRouter, Catalog]:
                         headers={"Cache-Control": "public, max-age=3600"})
 
 
-    @router.get(f"/metrics/{CURVES.path}/{{iso3}}")
-    def concentration_curve(request: Request, iso3: str):
-        code = country(iso3)
-        query, ctx, assignment = interpret(CURVES, request)
-        metric, dims = CURVES.canonical(assignment)
-        series_id = catalog.series_id(CURVES.id, metric, dims)
-        if series_id is None:
-            fail(422, "invalid_filters", "No concentration curve for these parameters")
-        with pool.connection() as conn:
-            points = queries.curve_points(conn, series_id, code)
-        return {**{k: query[k] for k in CURVE_ECHO if k in query},
-                "points": [{"cumulative_population_share": x, "value": y} for x, y in points]}
+    def curve_points(conn, code: str, dims: dict) -> list[dict]:
+        series_id = catalog.series_id(CURVES.id, "cumulative_exposure_share", dims)
+        rows = queries.curve_points(conn, series_id, code) if series_id is not None else []
+        return [{"cumulative_population_share": x, "value": y} for x, y in rows]
 
+    def concentration_indices(conn, code: str, scenario: str, dims: dict) -> dict:
+        dataset_id = f"adaptation-outcomes/{scenario.replace('_', '-')}"
+        return {row_dims["adaptation_state"]: {"value": value}
+                for metric, row_dims, value in queries.area_observations(conn, dataset_id, code)
+                if metric == "concentration_index"
+                and {k: v for k, v in row_dims.items() if k != "adaptation_state"} == dims}
+
+    @router.get("/metrics/concentration/{iso3}")
+    def concentration(
+        iso3: str,
+        hazard: Literal["flood"],
+        model: Literal["jrc"],
+        scenario: Literal["baseline_protected"],
+        adapted_scenario: Literal["dry_proofing", "relocation", "flood_protection"] | None = None,
+        urbanisation_threshold_code: str | None = None,
+        design_return_period_years: int | None = None,
+    ):
+        """National curve and published concentration index for each requested scenario."""
+        code = country(iso3)
+        dims = {}
+        if adapted_scenario in ("relocation", "flood_protection"):
+            threshold = next((k for k, v in URBANISATION_CODES.items() if v == urbanisation_threshold_code), None)
+            if threshold is None:
+                fail(422, "invalid_filters", "A valid urbanisation_threshold_code is required")
+            dims["urbanisation_threshold"] = threshold
+        if adapted_scenario == "flood_protection":
+            if design_return_period_years is None:
+                fail(422, "invalid_filters", "design_return_period_years is required for flood_protection")
+            dims["design_return_period_years"] = str(design_return_period_years)
+        with pool.connection() as conn:
+            dry_proofing = concentration_indices(conn, code, "dry_proofing", {})
+            baseline = {"points": curve_points(conn, code, {"scenario": scenario}),
+                        "concentration_index": dry_proofing.get("baseline", {"value": None})}
+            adapted = None
+            if adapted_scenario is not None:
+                indices = (dry_proofing if adapted_scenario == "dry_proofing"
+                           else concentration_indices(conn, code, adapted_scenario, dims))
+                adapted = {"points": curve_points(conn, code, {"scenario": adapted_scenario, **dims}),
+                           "concentration_index": indices.get("adapted", {"value": None}),
+                           "change": indices.get("change", {"value": None})}
+        return {"baseline": baseline, "adapted": adapted}
 
     @router.get("/metrics/{family}/{layer}/{iso3}/profile/{adm_id}")
     def profile(request: Request, family: str, layer: str, iso3: str, adm_id: str):
@@ -209,6 +245,13 @@ def create_router(pool) -> tuple[APIRouter, Catalog]:
             rows = queries.area_observations(conn, dataset.id, adm_id)
         metric_order = {m: i for i, m in enumerate(dataset.metrics)}
         rows.sort(key=lambda r: (metric_order.get(r[0], 99), [catalog.order.get(kv, 999) for kv in sorted(r[1].items())]))
+        if kind == "profile" and dataset.profile_members:
+            assignment = {}
+            # Append each expected fact as a fallback for an unpublished observation.
+            for template in templates:
+                dimensions = {d: members for d, members in dataset.profile_members.items() if d in template.free(ctx)}
+                rows.extend((template.fixed["metric"], dict(zip(dimensions, members)), None)
+                            for members in product(*dimensions.values()))
         targets = [{**{k: v for k, v in assignment.items() if k not in t.free(ctx)}, **t.fixed_for(ctx)} for t in templates]
         out: dict = {"adm_id": adm_id, "name": name}
         if kind == "ladder":

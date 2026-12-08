@@ -40,8 +40,9 @@ def test_population_group_dimension_depends_on_layer():
 
 def test_profile_leaves_with_embedded_members():
     facts = load("vulnerability/accessibility", "profile",
-                 {"facility": "schools", "mode": "walking", "demographic_group": "total"},
-                 {"adm_id": "X", "name": "X", "travel_time_avg": {"value": 12}, "pop_within_30min": {"value": 7}})
+                 {}, {"adm_id": "X", "name": "X", "schools": {"walking": {"total": {
+                     "travel_time_avg": {"value": 12}, "pop_within_30min": {"value": 7},
+                 }}}})
     base = (("demographic_group", "total"), ("facility_type", "schools"), ("travel_mode", "walking"))
     assert facts[("travel_time_avg", base)] == 12
     assert facts[("pop_within_threshold", tuple(sorted(base + (("travel_time_threshold_min", "30"),))))] == 7
