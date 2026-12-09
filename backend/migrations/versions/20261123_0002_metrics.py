@@ -17,6 +17,7 @@ Revises: 0001_baseline
 Create Date: 2026-11-23 18:00:00.000000
 
 """
+
 from importlib.resources import files
 from typing import Sequence, Union
 
@@ -40,7 +41,9 @@ def schema_files():
         key=lambda f: f.name,
     )
     if not found:
-        raise RuntimeError(f"no schema/*.sql in the installed irv_metrics ({directory})")
+        raise RuntimeError(
+            f"no schema/*.sql in the installed irv_metrics ({directory})"
+        )
     return found
 
 

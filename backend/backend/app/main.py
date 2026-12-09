@@ -51,4 +51,6 @@ app.include_router(tiles.router, prefix="/tiles")
 app.include_router(colormap.router, prefix="/colormap")
 app.include_router(pixel_driller.router, prefix="/pixel-driller")
 app.include_router(metrics.router, prefix="/metrics")
-app.include_router(metrics.legacy_router, tags=["metrics-legacy"]) # TODO drop when metrics frontend migrates
+app.include_router(
+    metrics.legacy_router, tags=["metrics-legacy"]
+)  # TODO drop when metrics frontend migrates

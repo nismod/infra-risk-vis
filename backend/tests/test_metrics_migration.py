@@ -14,13 +14,23 @@ from test_migrations import BACKEND_DIR, autogenerate_diff, requires_db, run
 from test_migrations import connection, engine  # noqa: F401  (fixtures)
 
 # A few of the tables irv_metrics' schema/0001_init.sql creates.
-METRICS_TABLES = {"area", "boundary_set", "dataset", "series", "observation", "load_record"}
+METRICS_TABLES = {
+    "area",
+    "boundary_set",
+    "dataset",
+    "series",
+    "observation",
+    "load_record",
+}
 
 
 def has_metrics_schema(connection) -> bool:
-    return connection.execute(
-        text("SELECT count(*) FROM pg_namespace WHERE nspname = 'metrics'")
-    ).scalar() == 1
+    return (
+        connection.execute(
+            text("SELECT count(*) FROM pg_namespace WHERE nspname = 'metrics'")
+        ).scalar()
+        == 1
+    )
 
 
 def test_schema_files_found_in_installed_package():
@@ -49,7 +59,9 @@ def test_upgrade_creates_and_downgrade_drops_metrics(connection):
 
     run(connection, command.downgrade, "0001_baseline")
     assert not has_metrics_schema(connection)
-    assert MigrationContext.configure(connection).get_current_revision() == "0001_baseline"
+    assert (
+        MigrationContext.configure(connection).get_current_revision() == "0001_baseline"
+    )
 
     run(connection, command.upgrade, "head")
     assert has_metrics_schema(connection)

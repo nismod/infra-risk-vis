@@ -11,6 +11,7 @@ Usage:
     Status counts:
     200: 100
 """
+
 import argparse
 import asyncio
 import random
@@ -53,15 +54,15 @@ async def run(total: int, concurrency: int, base_url: str, timeout: float) -> No
     mean_latency = statistics.mean(timings)
 
     print(f"Requests: {total} | Concurrency: {concurrency}")
-    print(f"Mean latency: {mean_latency*1000:.2f} ms")
+    print(f"Mean latency: {mean_latency * 1000:.2f} ms")
     print(f"Total wall time (approx): {total_time:.2f} s")
 
     if total >= 20:
         p95 = statistics.quantiles(timings, n=100)[94]
-        print(f"P95 latency: {p95*1000:.2f} ms")
+        print(f"P95 latency: {p95 * 1000:.2f} ms")
     if total >= 100:
         p99 = statistics.quantiles(timings, n=100)[98]
-        print(f"P99 latency: {p99*1000:.2f} ms")
+        print(f"P99 latency: {p99 * 1000:.2f} ms")
 
     print("Status counts:")
     for code, count in sorted(statuses.items()):

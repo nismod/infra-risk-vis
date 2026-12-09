@@ -60,7 +60,6 @@ async def get_colormap(
         num_values,
     )
     try:
-
         options = schemas.ColorMapOptions(
             colormap=colormap,
             stretch_range=stretch_range_arg,

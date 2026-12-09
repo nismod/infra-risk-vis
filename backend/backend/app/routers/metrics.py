@@ -48,7 +48,11 @@ POOL_MAX_SIZE = int(getenv("IRV_METRICS_POOL_MAX_SIZE", "4"))
 POOL_TIMEOUT_S = float(getenv("IRV_METRICS_POOL_TIMEOUT_S", "10"))
 STATEMENT_TIMEOUT_MS = int(getenv("IRV_METRICS_STATEMENT_TIMEOUT_MS", "30000"))
 DOWNLOADS = getenv("IRV_METRICS_DOWNLOADS", "1") != "0"
-COUNTRIES = {c.strip().upper() for c in getenv("IRV_METRICS_COUNTRIES", "").split(",") if c.strip()} or None
+COUNTRIES = {
+    c.strip().upper()
+    for c in getenv("IRV_METRICS_COUNTRIES", "").split(",")
+    if c.strip()
+} or None
 
 pool = ConnectionPool(
     DATABASE_URL,
@@ -80,7 +84,10 @@ async def lifespan(_app):
         service.refresh()
         legacy_catalog.refresh()
     except Exception as error:  # the rest of the API must still start
-        logger.warning("national metrics not ready at startup (%s); will retry on first request", error)
+        logger.warning(
+            "national metrics not ready at startup (%s); will retry on first request",
+            error,
+        )
     try:
         yield
     finally:

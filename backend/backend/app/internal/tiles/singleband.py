@@ -67,7 +67,7 @@ def singleband(
     *,
     colormap: Union[str, Mapping[Number, RGBA], None] = None,
     stretch_range: Tuple[Number, Number] = None,
-    tile_size: Tuple[int, int] = None
+    tile_size: Tuple[int, int] = None,
 ) -> BinaryIO:
     """Return singleband image as PNG"""
 
