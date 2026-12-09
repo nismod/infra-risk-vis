@@ -1,5 +1,5 @@
-"""Load feature layer definitions to database.
-"""
+"""Load feature layer definitions to database."""
+
 import pandas
 
 from sqlalchemy.orm import Session

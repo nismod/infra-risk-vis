@@ -1,5 +1,5 @@
-"""Load return period damages from a single file to database
-"""
+"""Load return period damages from a single file to database"""
+
 import pyarrow.parquet as pq
 
 from sqlalchemy.orm import Session

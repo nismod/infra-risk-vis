@@ -1,5 +1,5 @@
-"""Load expected damages from a single file to database
-"""
+"""Load expected damages from a single file to database"""
+
 import pyarrow.parquet as pq
 
 from sqlalchemy.orm import Session

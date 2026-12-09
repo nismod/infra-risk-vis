@@ -1,5 +1,5 @@
-"""Load expected damages from a single file to database
-"""
+"""Load expected damages from a single file to database"""
+
 import logging
 
 import pandas
@@ -44,15 +44,13 @@ def parse_adaptation(data):
     )
     # corner case for handling protection against "all" floods - set depth to 999
     if "flood_protection_level" in data.columns:
-        data.loc[
-            data.flood_protection_level == "All", "protection_level"
-        ] = 999
+        data.loc[data.flood_protection_level == "All", "protection_level"] = 999
 
     id_vars = ["uid", "adaptation_option", "protection_level", "adapt_cost_npv"]
 
     if data.duplicated(subset=id_vars).sum() > 0:
         logging.warning("Dropping duplicated adaptation options")
-        data = data.drop_duplicates(subset=id_vars, keep='first')
+        data = data.drop_duplicates(subset=id_vars, keep="first")
 
     # melt to long format
     data = (
