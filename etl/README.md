@@ -59,9 +59,10 @@ GeoJSON to a line-delimited series of features:
 
 ```python
 import json
-with open('features.geojson', 'r') as fh_in:
-    with open('features.geojsonld', 'w') as fh_out:
-        for f in data['features']:
+
+with open("features.geojson", "r") as fh_in:
+    with open("features.geojsonld", "w") as fh_out:
+        for f in data["features"]:
             line = json.dumps(f)
             fh_out.write(line)
             fh_out.write("\n")

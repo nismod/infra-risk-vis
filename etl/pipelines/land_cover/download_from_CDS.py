@@ -8,7 +8,14 @@ import os
 import cdsapi
 
 
-def download_from_CDS(dataset_name: str, variable: str, file_format: str, version: str, year: str, output_path: str) -> None:
+def download_from_CDS(
+    dataset_name: str,
+    variable: str,
+    file_format: str,
+    version: str,
+    year: str,
+    output_path: str,
+) -> None:
     """
     Download a resource from the Copernicus CDS API, given appropriate credentials.
 
@@ -26,7 +33,7 @@ def download_from_CDS(dataset_name: str, variable: str, file_format: str, versio
 
     client = cdsapi.Client(
         url=os.environ.get("COPERNICUS_CDS_URL"),
-        key=os.environ.get("COPERNICUS_CDS_API_KEY")
+        key=os.environ.get("COPERNICUS_CDS_API_KEY"),
     )
 
     # N.B. Files are covered by licences which need to be manually accepted, e.g.
@@ -35,7 +42,7 @@ def download_from_CDS(dataset_name: str, variable: str, file_format: str, versio
     #
     # Ideally we could programmatically accept the necessary licence conditions
     # the below code is an attempt at that, but fails with an HTTP 403, not
-    # logged in when trying to simulate a user acceptance 
+    # logged in when trying to simulate a user acceptance
     #
     #   API_URL = os.environ.get("COPERNICUS_CDS_URL")
     #   payloads = [
@@ -54,20 +61,25 @@ def download_from_CDS(dataset_name: str, variable: str, file_format: str, versio
     client.retrieve(
         dataset_name,
         {
-            'variable': variable,
-            'format': file_format,
-            'version': version,
-            'year': year,
+            "variable": variable,
+            "format": file_format,
+            "version": version,
+            "year": year,
         },
-        output_path
+        output_path,
     )
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
 
     parser.add_argument("-d", "--dataset_name", help="Name of dataset to download")
-    parser.add_argument("-V", "--variable", default="all", help="Variable of dataset to download")
-    parser.add_argument("-f", "--file_format", default="zip", help="File format to download dataset in")
+    parser.add_argument(
+        "-V", "--variable", default="all", help="Variable of dataset to download"
+    )
+    parser.add_argument(
+        "-f", "--file_format", default="zip", help="File format to download dataset in"
+    )
     parser.add_argument("-v", "--version", help="Version of dataset to download")
     parser.add_argument("-y", "--year", help="Applicable year of dataset")
     parser.add_argument("-o", "--output_path", help="File path to write dataset to")
