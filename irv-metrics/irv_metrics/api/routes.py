@@ -15,6 +15,7 @@ class, so the router behaves the same wherever it is mounted:
   * every 200 carries `ETag` (the catalogue version) and `Cache-Control`, and a
     matching `If-None-Match` is answered with 304.
 """
+
 from __future__ import annotations
 
 from typing import Annotated, Callable
@@ -28,8 +29,25 @@ from fastapi import Path
 import psycopg
 from psycopg_pool import PoolTimeout
 
-from .models import (DIMS, FILTERED, NOT_FOUND, AreaIds, AreaObservations, BoundarySet, Catalogue, Country,
-                     CountryDetail, Curve, Error, DatasetName, Iso3, Level, Metric, Section, SeriesValues)
+from .models import (
+    DIMS,
+    FILTERED,
+    NOT_FOUND,
+    AreaIds,
+    AreaObservations,
+    BoundarySet,
+    Catalogue,
+    Country,
+    CountryDetail,
+    Curve,
+    Error,
+    DatasetName,
+    Iso3,
+    Level,
+    Metric,
+    Section,
+    SeriesValues,
+)
 from .service import ApiError, Service
 
 HOUR = 3600
@@ -40,15 +58,20 @@ BUSY = (PoolTimeout, psycopg.OperationalError)
 
 def max_age(seconds: int):
     """Mark a route's Cache-Control max-age."""
+
     def mark(endpoint):
         endpoint.max_age = seconds
         return endpoint
+
     return mark
 
 
 def error(status: int, code: str, message: str) -> JSONResponse:
-    return JSONResponse({"detail": {"code": code, "message": message}}, status_code=status,
-                        headers={"Cache-Control": "no-store"})
+    return JSONResponse(
+        {"detail": {"code": code, "message": message}},
+        status_code=status,
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 def validation_error(exc: RequestValidationError) -> JSONResponse:
@@ -56,11 +79,15 @@ def validation_error(exc: RequestValidationError) -> JSONResponse:
     for problem in problems:
         loc = list(problem.get("loc", ()))
         if loc[:2] == ["path", "iso3"]:
-            return error(404, "unknown_country", f"Not a country code: {problem.get('input')!r}")
+            return error(
+                404, "unknown_country", f"Not a country code: {problem.get('input')!r}"
+            )
         if loc[:2] == ["path", "level"]:
             return error(404, "unknown_level", f"Not a level: {problem.get('input')!r}")
-    message = "; ".join(f"{'.'.join(str(p) for p in problem.get('loc', ())[1:]) or 'request'}: {problem.get('msg')}"
-                        for problem in problems)
+    message = "; ".join(
+        f"{'.'.join(str(p) for p in problem.get('loc', ())[1:]) or 'request'}: {problem.get('msg')}"
+        for problem in problems
+    )
     return error(422, "invalid_filters", message)
 
 
@@ -88,7 +115,11 @@ def route_class(service: Service) -> type[APIRoute]:
                 except RequestValidationError as exc:
                     return validation_error(exc)
                 except BUSY as exc:
-                    return error(503, "busy", f"The database is busy; retry shortly ({type(exc).__name__})")
+                    return error(
+                        503,
+                        "busy",
+                        f"The database is busy; retry shortly ({type(exc).__name__})",
+                    )
                 if response.status_code != 200:
                     return response
                 headers = {"ETag": etag, "Cache-Control": f"public, max-age={seconds}"}
@@ -109,20 +140,35 @@ def create_router(service: Service) -> APIRouter:
 
     # ------------------------------------------------------------------ catalogue
 
-    @router.get("/countries", response_model=list[Country], operation_id="listCountries", tags=["catalogue"])
+    @router.get(
+        "/countries",
+        response_model=list[Country],
+        operation_id="listCountries",
+        tags=["catalogue"],
+    )
     @max_age(HOUR)
     def list_countries():
         """Countries with data. A single-country deployment returns one."""
         return service.list_countries()
 
-    @router.get("/countries/{iso3}", response_model=CountryDetail, operation_id="getCountry",
-                responses=NOT_FOUND, tags=["catalogue"])
+    @router.get(
+        "/countries/{iso3}",
+        response_model=CountryDetail,
+        operation_id="getCountry",
+        responses=NOT_FOUND,
+        tags=["catalogue"],
+    )
     @max_age(HOUR)
     def get_country(iso3: Iso3):
         """One country and its coverage: which datasets have data, at which levels."""
         return service.country(iso3)
 
-    @router.get("/datasets", response_model=Catalogue, operation_id="getCatalogue", tags=["catalogue"])
+    @router.get(
+        "/datasets",
+        response_model=Catalogue,
+        operation_id="getCatalogue",
+        tags=["catalogue"],
+    )
     @max_age(HOUR)
     def get_catalogue():
         """Everything needed to build controls and labels: sections, units, dimensions with
@@ -134,27 +180,53 @@ def create_router(service: Service) -> APIRouter:
 
     # ------------------------------------------------------------------ geometry
 
-    @router.get("/countries/{iso3}/boundaries/{level}", operation_id="getBoundaries", tags=["geometry"],
-                responses={200: {"content": {"application/geo+json": {"schema": {"type": "object"}}},
-                                 "description": "GeoJSON FeatureCollection. Each feature has `id` = `area_id` and "
-                                                "properties `area_id`, `name`, `parent_area_id`, and `share` in "
-                                                "overlay sets. Overlay areas are not clipped to the border."},
-                           404: {"model": Error}},
-                response_class=Response)
+    @router.get(
+        "/countries/{iso3}/boundaries/{level}",
+        operation_id="getBoundaries",
+        tags=["geometry"],
+        responses={
+            200: {
+                "content": {"application/geo+json": {"schema": {"type": "object"}}},
+                "description": "GeoJSON FeatureCollection. Each feature has `id` = `area_id` and "
+                "properties `area_id`, `name`, `parent_area_id`, and `share` in "
+                "overlay sets. Overlay areas are not clipped to the border.",
+            },
+            404: {"model": Error},
+        },
+        response_class=Response,
+    )
     @max_age(HOUR)
-    def get_boundaries(iso3: Iso3, level: Annotated[int, Path(ge=0)], boundary_set: BoundarySet = None):
+    def get_boundaries(
+        iso3: Iso3, level: Annotated[int, Path(ge=0)], boundary_set: BoundarySet = None
+    ):
         """Geometry of the areas at one level related to the country, WGS84, 6 decimal places.
 
         Group sets have no geometry: 404 `unknown_boundary_set`.
         """
-        return Response(service.boundaries(iso3, level, boundary_set), media_type="application/geo+json")
+        return Response(
+            service.boundaries(iso3, level, boundary_set),
+            media_type="application/geo+json",
+        )
 
     # ------------------------------------------------------------------ data
 
-    @router.get("/countries/{iso3}/datasets/{section}/{dataset}/values", response_model=SeriesValues,
-                operation_id="getValues", responses=FILTERED, tags=["data"], openapi_extra={"parameters": [DIMS]})
-    def get_values(request: Request, iso3: Iso3, section: Section, dataset: DatasetName, level: Level,
-                   boundary_set: BoundarySet = None, metric: Metric = None):
+    @router.get(
+        "/countries/{iso3}/datasets/{section}/{dataset}/values",
+        response_model=SeriesValues,
+        operation_id="getValues",
+        responses=FILTERED,
+        tags=["data"],
+        openapi_extra={"parameters": [DIMS]},
+    )
+    def get_values(
+        request: Request,
+        iso3: Iso3,
+        section: Section,
+        dataset: DatasetName,
+        level: Level,
+        boundary_set: BoundarySet = None,
+        metric: Metric = None,
+    ):
         """One series across every area at a level: the data behind a choropleth.
 
         The filters must be the complete dimension assignment of one stored series. The
@@ -163,14 +235,33 @@ def create_router(service: Service) -> APIRouter:
         422 `invalid_filters` when they are not: an unknown dimension or member, or an
         assignment that is no series (usually a dimension left out). The message says which.
         """
-        return service.values(iso3, section, dataset, level, boundary_set, metric,
-                              request.query_params.multi_items())
+        return service.values(
+            iso3,
+            section,
+            dataset,
+            level,
+            boundary_set,
+            metric,
+            request.query_params.multi_items(),
+        )
 
-    @router.get("/countries/{iso3}/datasets/{section}/{dataset}/areas", response_model=AreaObservations,
-                operation_id="getAreaObservations", responses=FILTERED, tags=["data"],
-                openapi_extra={"parameters": [DIMS]})
-    def get_area_observations(request: Request, iso3: Iso3, section: Section, dataset: DatasetName,
-                              area_id: AreaIds, boundary_set: BoundarySet = None, metric: Metric = None):
+    @router.get(
+        "/countries/{iso3}/datasets/{section}/{dataset}/areas",
+        response_model=AreaObservations,
+        operation_id="getAreaObservations",
+        responses=FILTERED,
+        tags=["data"],
+        openapi_extra={"parameters": [DIMS]},
+    )
+    def get_area_observations(
+        request: Request,
+        iso3: Iso3,
+        section: Section,
+        dataset: DatasetName,
+        area_id: AreaIds,
+        boundary_set: BoundarySet = None,
+        metric: Metric = None,
+    ):
         """Every stored value for some areas of one set that match the filters.
 
         Filters are partial: a dimension left out is left free. This one route serves what
@@ -184,33 +275,76 @@ def create_router(service: Service) -> APIRouter:
         Derived metrics are returned only when `metric` names one. A valid filter that
         matches nothing returns an empty list.
         """
-        return service.area_observations(iso3, section, dataset, area_id, boundary_set, metric,
-                                         request.query_params.multi_items())
+        return service.area_observations(
+            iso3,
+            section,
+            dataset,
+            area_id,
+            boundary_set,
+            metric,
+            request.query_params.multi_items(),
+        )
 
-    @router.get("/countries/{iso3}/datasets/{section}/{dataset}/curve", response_model=Curve,
-                operation_id="getCurve", responses=FILTERED, tags=["data"], openapi_extra={"parameters": [DIMS]})
-    def get_curve(request: Request, iso3: Iso3, section: Section, dataset: DatasetName,
-                  boundary_set: BoundarySet = None, metric: Metric = None,
-                  area_id: Annotated[str | None, Query(description="Defaults to the country, in an admin set.")] = None):
+    @router.get(
+        "/countries/{iso3}/datasets/{section}/{dataset}/curve",
+        response_model=Curve,
+        operation_id="getCurve",
+        responses=FILTERED,
+        tags=["data"],
+        openapi_extra={"parameters": [DIMS]},
+    )
+    def get_curve(
+        request: Request,
+        iso3: Iso3,
+        section: Section,
+        dataset: DatasetName,
+        boundary_set: BoundarySet = None,
+        metric: Metric = None,
+        area_id: Annotated[
+            str | None, Query(description="Defaults to the country, in an admin set.")
+        ] = None,
+    ):
         """The points of one curve, for datasets of kind `curve`. Filters are complete, as for `getValues`."""
-        return service.curve(iso3, section, dataset, boundary_set, metric, area_id,
-                             request.query_params.multi_items())
+        return service.curve(
+            iso3,
+            section,
+            dataset,
+            boundary_set,
+            metric,
+            area_id,
+            request.query_params.multi_items(),
+        )
 
-    @router.get("/countries/{iso3}/datasets/{section}/{dataset}/download", operation_id="downloadDataset",
-                tags=["data"], response_class=Response,
-                responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}},
-                                 "description": "One row per area and series: key columns, one column per dimension, "
-                                                "`metric`, `unit`, `value`."},
-                           404: {"model": Error}})
-    def download_dataset(iso3: Iso3, section: Section, dataset: DatasetName, level: Level,
-                         boundary_set: BoundarySet = None):
+    @router.get(
+        "/countries/{iso3}/datasets/{section}/{dataset}/download",
+        operation_id="downloadDataset",
+        tags=["data"],
+        response_class=Response,
+        responses={
+            200: {
+                "content": {"text/csv": {"schema": {"type": "string"}}},
+                "description": "One row per area and series: key columns, one column per dimension, "
+                "`metric`, `unit`, `value`.",
+            },
+            404: {"model": Error},
+        },
+    )
+    def download_dataset(
+        iso3: Iso3,
+        section: Section,
+        dataset: DatasetName,
+        level: Level,
+        boundary_set: BoundarySet = None,
+    ):
         """The dataset for one country and level as CSV, generated from the cube.
 
         404 `downloads_disabled` where the deployment turns downloads off.
         """
         filename, text = service.download(iso3, section, dataset, level, boundary_set)
-        return Response(text, media_type="text/csv",
-                        headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+        return Response(
+            text,
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
 
     return router
-

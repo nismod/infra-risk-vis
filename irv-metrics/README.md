@@ -196,7 +196,8 @@ host-specific is in the router, so a host only needs a pool:
 
 ```python
 from irv_metrics.api import Service, create_router
-service = Service(pool)                    # psycopg_pool.ConnectionPool with search_path=metrics,public
+
+service = Service(pool)  # psycopg_pool.ConnectionPool with search_path=metrics,public
 app.include_router(create_router(service), prefix="/api/national-metrics")
 # after pool.open(): service.refresh()
 ```

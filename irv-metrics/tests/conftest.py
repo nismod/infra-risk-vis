@@ -5,6 +5,7 @@ IRV_METRICS_BASE_URL when set; otherwise starts the app in-process on a free
 port, against DATABASE_URL. Skips without DATABASE_URL, or when the database
 has no loaded country (load one with `python -m irv_metrics.loaders.scrape`).
 """
+
 import os
 import socket
 import threading
@@ -25,7 +26,9 @@ def serve(app):
     import uvicorn
 
     port = _free_port()
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    server = uvicorn.Server(
+        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
+    )
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     deadline = time.monotonic() + 30
@@ -69,8 +72,14 @@ def api_base():
 
     try:
         with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
-            loaded = conn.execute("SELECT to_regclass('metrics.load_record') IS NOT NULL").fetchone()[0] and \
-                conn.execute("SELECT count(*) FROM metrics.load_record WHERE finished_at IS NOT NULL").fetchone()[0]
+            loaded = (
+                conn.execute(
+                    "SELECT to_regclass('metrics.load_record') IS NOT NULL"
+                ).fetchone()[0]
+                and conn.execute(
+                    "SELECT count(*) FROM metrics.load_record WHERE finished_at IS NOT NULL"
+                ).fetchone()[0]
+            )
     except psycopg.OperationalError as error:
         pytest.skip(f"database not reachable: {error}")
     if not loaded:

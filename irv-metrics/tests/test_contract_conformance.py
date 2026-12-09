@@ -17,6 +17,7 @@ Normalisations, and nothing else:
   2. The dev app also serves non-/v1 paths (legacy routes, /health); only `/v1` paths
      are compared there.
 """
+
 import json
 from pathlib import Path
 
@@ -55,7 +56,13 @@ def first_difference(expected, actual, path="$"):
 
 
 def router_schema() -> dict:
-    app = FastAPI(**{k: CONTRACT["info"][k] for k in ("title", "version", "description") if k in CONTRACT["info"]})
+    app = FastAPI(
+        **{
+            k: CONTRACT["info"][k]
+            for k in ("title", "version", "description")
+            if k in CONTRACT["info"]
+        }
+    )
     app.include_router(create_router(Service(pool=None)))
     return roundtrip(app.openapi())
 
@@ -68,23 +75,50 @@ def test_router_schema_equals_contract():
 
 def test_operations_are_the_contracts():
     schema = router_schema()
-    operations = {(path, method): op["operationId"] for path, item in schema["paths"].items() for method, op in item.items()}
+    operations = {
+        (path, method): op["operationId"]
+        for path, item in schema["paths"].items()
+        for method, op in item.items()
+    }
     assert sorted(operations.values()) == sorted(
-        ["listCountries", "getCountry", "getCatalogue", "getBoundaries", "getValues", "getAreaObservations",
-         "getCurve", "downloadDataset"])
+        [
+            "listCountries",
+            "getCountry",
+            "getCatalogue",
+            "getBoundaries",
+            "getValues",
+            "getAreaObservations",
+            "getCurve",
+            "downloadDataset",
+        ]
+    )
 
 
 def test_dev_app_serves_the_contract_under_v1():
-    from irv_metrics.adapters.fastapi import app     # the pool is created closed; nothing connects
+    from irv_metrics.adapters.fastapi import (
+        app,
+    )  # the pool is created closed; nothing connects
 
     schema = roundtrip(app.openapi())
-    v1 = {path: item for path, item in schema["paths"].items() if path.startswith("/v1/") or path == "/v1"}
+    v1 = {
+        path: item
+        for path, item in schema["paths"].items()
+        if path.startswith("/v1/") or path == "/v1"
+    }
     assert first_difference(CONTRACT["paths"], v1, "$.paths") is None
-    assert first_difference(CONTRACT["components"], schema["components"], "$.components") is None
+    assert (
+        first_difference(CONTRACT["components"], schema["components"], "$.components")
+        is None
+    )
 
 
 def test_package_does_not_import_contract():
-    offenders = [str(p.relative_to(BACKEND)) for p in (BACKEND / "irv_metrics").rglob("*.py")
-                 if any(line.lstrip().startswith(("from contract", "import contract"))
-                        for line in p.read_text().splitlines())]
+    offenders = [
+        str(p.relative_to(BACKEND))
+        for p in (BACKEND / "irv_metrics").rglob("*.py")
+        if any(
+            line.lstrip().startswith(("from contract", "import contract"))
+            for line in p.read_text().splitlines()
+        )
+    ]
     assert offenders == []

@@ -21,21 +21,50 @@ def legacy(monkeypatch):
     return {route.name: route.endpoint for route in router.routes}, catalog
 
 
-def test_concentration_uses_the_national_index_for_each_curve_slice(legacy, monkeypatch):
+def test_concentration_uses_the_national_index_for_each_curve_slice(
+    legacy, monkeypatch
+):
     routes, catalog = legacy
     baseline_dims = {"scenario": "baseline_protected"}
-    adapted_dims = {"urbanisation_threshold": "urban_centre", "design_return_period_years": "50"}
-    for series_id, dims in [(1, baseline_dims), (2, {**adapted_dims, "scenario": "flood_protection"})]:
-        catalog.series[(CURVES.id, "cumulative_exposure_share", frozenset(dims.items()))] = series_id
+    adapted_dims = {
+        "urbanisation_threshold": "urban_centre",
+        "design_return_period_years": "50",
+    }
+    for series_id, dims in [
+        (1, baseline_dims),
+        (2, {**adapted_dims, "scenario": "flood_protection"}),
+    ]:
+        catalog.series[
+            (CURVES.id, "cumulative_exposure_share", frozenset(dims.items()))
+        ] = series_id
     points = {1: [(0.5, 0.7)], 2: [(0.5, 0.6)]}
-    monkeypatch.setattr(queries, "curve_points", lambda conn, series_id, area: points[series_id])
+    monkeypatch.setattr(
+        queries, "curve_points", lambda conn, series_id, area: points[series_id]
+    )
     observations = {
-        "adaptation-outcomes/dry-proofing": [("concentration_index", {"adaptation_state": "baseline"}, -0.2)],
+        "adaptation-outcomes/dry-proofing": [
+            ("concentration_index", {"adaptation_state": "baseline"}, -0.2)
+        ],
         "adaptation-outcomes/flood-protection": [
-            ("concentration_index", {**adapted_dims, "adaptation_state": "adapted"}, -0.1),
-            ("concentration_index", {**adapted_dims, "adaptation_state": "change"}, 0.09),
-            ("concentration_index", {**adapted_dims, "design_return_period_years": "20",
-                                     "adaptation_state": "adapted"}, 0.4),
+            (
+                "concentration_index",
+                {**adapted_dims, "adaptation_state": "adapted"},
+                -0.1,
+            ),
+            (
+                "concentration_index",
+                {**adapted_dims, "adaptation_state": "change"},
+                0.09,
+            ),
+            (
+                "concentration_index",
+                {
+                    **adapted_dims,
+                    "design_return_period_years": "20",
+                    "adaptation_state": "adapted",
+                },
+                0.4,
+            ),
         ],
     }
 
@@ -46,8 +75,10 @@ def test_concentration_uses_the_national_index_for_each_curve_slice(legacy, monk
     monkeypatch.setattr(queries, "area_observations", area_observations)
     concentration = routes["concentration"]
     args = ("ken", "flood", "jrc", "baseline_protected")
-    baseline = {"points": [{"cumulative_population_share": 0.5, "value": 0.7}],
-                "concentration_index": {"value": -0.2}}
+    baseline = {
+        "points": [{"cumulative_population_share": 0.5, "value": 0.7}],
+        "concentration_index": {"value": -0.2},
+    }
     assert concentration(*args) == {"baseline": baseline, "adapted": None}
     assert concentration(*args, "flood_protection", "30", 50) == {
         "baseline": baseline,
@@ -74,21 +105,52 @@ def test_profiles_return_complete_fact_bags(legacy, monkeypatch):
         ("adaptation-outcomes/dry-proofing", "area_dry_proofed"): "m2",
     }
     observations = {
-        accessibility: [("travel_time_avg", {"facility_type": "schools", "travel_mode": "motorised",
-                                             "demographic_group": "female"}, 0)],
-        facilities: [("count", {}, 5), ("per_100k", {"demographic_group": "elderly"}, 17)],
+        accessibility: [
+            (
+                "travel_time_avg",
+                {
+                    "facility_type": "schools",
+                    "travel_mode": "motorised",
+                    "demographic_group": "female",
+                },
+                0,
+            )
+        ],
+        facilities: [
+            ("count", {}, 5),
+            ("per_100k", {"demographic_group": "elderly"}, 17),
+        ],
         "adaptation-outcomes/dry-proofing": [
             ("area_dry_proofed", {}, 3),
             ("concentration_index", {"adaptation_state": "baseline"}, -0.2),
         ],
     }
-    monkeypatch.setattr(queries, "area_observations", lambda conn, dataset, area: observations[dataset][:])
+    monkeypatch.setattr(
+        queries,
+        "area_observations",
+        lambda conn, dataset, area: observations[dataset][:],
+    )
     request = Request({"type": "http", "query_string": b"demographic_group=total"})
     profile = routes["profile"]
     access = profile(request, "vulnerability", "accessibility", "ken", "KEN")
     facilities = profile(request, "exposure", "healthcare-facilities", "ken", "KEN")
-    outcomes = profile(Request({"type": "http", "query_string": b""}), "adaptation-outcomes", "dry-proofing", "ken", "KEN")
-    groups = {"total", "female", "male", "infant", "schoolage", "working", "childbearing", "elderly"}
+    outcomes = profile(
+        Request({"type": "http", "query_string": b""}),
+        "adaptation-outcomes",
+        "dry-proofing",
+        "ken",
+        "KEN",
+    )
+    groups = {
+        "total",
+        "female",
+        "male",
+        "infant",
+        "schoolage",
+        "working",
+        "childbearing",
+        "elderly",
+    }
     assert set(access["hospitals"]["walking"]) == groups
     assert access["schools"]["motorised"]["female"]["travel_time_avg"]["value"] == 0
     assert access["hospitals"]["walking"]["male"]["pop_within_120min"]["value"] is None

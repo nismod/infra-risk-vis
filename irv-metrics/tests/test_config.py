@@ -1,4 +1,5 @@
 """The dataset config under config/gri loads, validates against contract C2 and cross-checks."""
+
 from __future__ import annotations
 
 import shutil
@@ -18,8 +19,14 @@ def catalogue():
 
 
 def test_gri_config_loads(catalogue):
-    assert list(catalogue.sections) == ["hazard", "exposure", "vulnerability", "risk",
-                                        "adaptation-potential", "adaptation-outcomes"]
+    assert list(catalogue.sections) == [
+        "hazard",
+        "exposure",
+        "vulnerability",
+        "risk",
+        "adaptation-potential",
+        "adaptation-outcomes",
+    ]
     assert len(catalogue.datasets) == 26
     assert catalogue.boundary_sets["cgaz-6.0.0"].kind == "admin"
     assert catalogue.boundary_sets["cgaz-6.0.0"].level_numbers == [0, 1, 2]
@@ -29,7 +36,9 @@ def test_every_dataset_reads_published_csvs(catalogue):
     for dataset in catalogue.datasets.values():
         assert dataset.sources, dataset.id
         for source in dataset.sources:
-            assert "boundary_set" not in source, f"{dataset.id}: GRI sources are on each country's admin set"
+            assert "boundary_set" not in source, (
+                f"{dataset.id}: GRI sources are on each country's admin set"
+            )
 
 
 def test_datasets_in_display_order(catalogue):
@@ -46,9 +55,22 @@ def test_typed_access(catalogue):
     assert population.metrics["population_share"].derived
     assert population.metric_dimensions("population_share") == ("demographic_group",)
     assert population.dimensions["demographic_group"].default == "total"
-    assert catalogue.members("hazard/river-flooding", "return_period_years") == ("10", "20", "50", "75", "100", "200", "500")
-    assert catalogue.dimensions["urbanisation_threshold"].by_code("30") == "urban_centre"
-    assert catalogue.member_label("exposure/population", "demographic_group", "infant") == "Children Under 5"
+    assert catalogue.members("hazard/river-flooding", "return_period_years") == (
+        "10",
+        "20",
+        "50",
+        "75",
+        "100",
+        "200",
+        "500",
+    )
+    assert (
+        catalogue.dimensions["urbanisation_threshold"].by_code("30") == "urban_centre"
+    )
+    assert (
+        catalogue.member_label("exposure/population", "demographic_group", "infant")
+        == "Children Under 5"
+    )
     curves = catalogue.datasets["adaptation-outcomes/concentration-curves"]
     assert curves.kind == "curve" and curves.x["id"] == "cumulative_population_share"
 
@@ -83,8 +105,12 @@ def _broken(tmp_path, dataset: str, edit) -> ConfigError:
 
 
 def test_schema_errors_are_reported(tmp_path):
-    error = _broken(tmp_path, "hazard/river-flooding", lambda d: d["dimensions"].update(level={}))
-    assert any("river-flooding.yaml: dimensions" in p for p in error.problems), error.problems
+    error = _broken(
+        tmp_path, "hazard/river-flooding", lambda d: d["dimensions"].update(level={})
+    )
+    assert any("river-flooding.yaml: dimensions" in p for p in error.problems), (
+        error.problems
+    )
 
 
 def test_cross_check_errors_are_reported(tmp_path):
@@ -93,6 +119,7 @@ def test_cross_check_errors_are_reported(tmp_path):
         d["dimensions"]["return_period_years"]["default"] = "1000"
         d["display"]["map"]["dims"]["return_period_years"] = "3"
         d["id"] = "hazard/other"
+
     error = _broken(tmp_path, "hazard/river-flooding", edit)
     text = "\n".join(error.problems)
     assert "unknown unit furlongs" in text
@@ -104,7 +131,9 @@ def test_cross_check_errors_are_reported(tmp_path):
 def test_repeated_vocabulary_id_is_an_error(tmp_path):
     root = tmp_path / "gri"
     shutil.copytree(config.CONFIG_DIR, root)
-    (root / "vocabulary-extra.yaml").write_text("units:\n  km: {label: km, quantity: length}\n")
+    (root / "vocabulary-extra.yaml").write_text(
+        "units:\n  km: {label: km, quantity: length}\n"
+    )
     with pytest.raises(ConfigError, match="units.km is already defined"):
         load_catalogue(root)
 
@@ -134,22 +163,38 @@ def test_seed_writes_the_catalogue_under_its_ids(catalogue):
     common.seed_catalogue(cursor, catalogue)
     rows = cursor.rows
     assert [r[0] for r in rows["section"]] == list(catalogue.sections)
-    assert [r[0] for r in rows["dataset"]] == list(catalogue.datasets)            # display order, C2 ids
+    assert [r[0] for r in rows["dataset"]] == list(
+        catalogue.datasets
+    )  # display order, C2 ids
     assert "adaptation-outcomes/concentration-curves" in [r[0] for r in rows["dataset"]]
     assert {r[0] for r in rows["unit"]} == set(catalogue.units)
     members = {(r[0], r[1]): r for r in rows["dimension_member"]}
-    assert members[("urbanisation_threshold", "urban_centre")][7] == "30"         # code
-    assert members[("return_period_years", "1000")][6] == 1000                    # value
-    assert members[("return_period_years", "10")][5] == 0                         # display order
+    assert members[("urbanisation_threshold", "urban_centre")][7] == "30"  # code
+    assert members[("return_period_years", "1000")][6] == 1000  # value
+    assert members[("return_period_years", "10")][5] == 0  # display order
     metrics = {(r[0], r[1]): r for r in rows["metric"]}
     assert metrics[("hazard/river-flooding", "flooded_area")][3] == "km2"
-    assert ("exposure/population", "population_share") not in metrics            # share_of: computed by the API
-    assert ("hazard/tropical-cyclone-wind", "area_in_band") in metrics            # stored, computed at load
+    assert (
+        "exposure/population",
+        "population_share",
+    ) not in metrics  # share_of: computed by the API
+    assert (
+        "hazard/tropical-cyclone-wind",
+        "area_in_band",
+    ) in metrics  # stored, computed at load
     defaults = {(r[0], r[1]): r[2] for r in rows["dataset_dimension"]}
     assert defaults[("exposure/population", "demographic_group")] == "total"
-    assert not any(r[1] == "hazard" for r in rows["dataset_dimension"] if r[0].endswith("concentration-curves"))
+    assert not any(
+        r[1] == "hazard"
+        for r in rows["dataset_dimension"]
+        if r[0].endswith("concentration-curves")
+    )
     assert [r[0] for r in rows["boundary_set"]] == ["cgaz-6.0.0"]
-    assert [r[1:] for r in rows["boundary_set_level"]] == [(0, "Country"), (1, "Admin 1"), (2, "Admin 2")]
+    assert [r[1:] for r in rows["boundary_set_level"]] == [
+        (0, "Country"),
+        (1, "Admin 1"),
+        (2, "Admin 2"),
+    ]
 
 
 def test_seed_takes_overlay_sets_after_their_admin_set():
@@ -167,13 +212,23 @@ def test_check_series(catalogue):
     from irv_metrics.loaders.common import check_series
 
     flood = "hazard/river-flooding"
-    assert check_series(catalogue, [(flood, "flooded_area", (("return_period_years", "10"),))]) == []
-    assert check_series(catalogue, [
-        ("concentration-curves", "cumulative_exposure_share", ()),
-        (flood, "flooded_area", (("return_period_years", "1000"),)),
-        (flood, "flooded_area", (("hazard", "river_flood"),)),
-        ("exposure/population", "population_share", ()),
-    ]) == ["concentration-curves: not in the config",
-           "exposure/population: population_share is not a stored metric",
-           f"{flood}: flooded_area is not keyed by hazard (=river_flood)",
-           f"{flood}: return_period_years=1000 is not one of the dataset's members"]
+    assert (
+        check_series(
+            catalogue, [(flood, "flooded_area", (("return_period_years", "10"),))]
+        )
+        == []
+    )
+    assert check_series(
+        catalogue,
+        [
+            ("concentration-curves", "cumulative_exposure_share", ()),
+            (flood, "flooded_area", (("return_period_years", "1000"),)),
+            (flood, "flooded_area", (("hazard", "river_flood"),)),
+            ("exposure/population", "population_share", ()),
+        ],
+    ) == [
+        "concentration-curves: not in the config",
+        "exposure/population: population_share is not a stored metric",
+        f"{flood}: flooded_area is not keyed by hazard (=river_flood)",
+        f"{flood}: return_period_years=1000 is not one of the dataset's members",
+    ]

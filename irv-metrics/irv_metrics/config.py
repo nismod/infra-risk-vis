@@ -19,6 +19,7 @@ CSV loader.
 The catalogue is the only definition of the cube's structure:
 `loaders.common.seed_catalogue` writes it to the database under these ids.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterator
@@ -52,10 +53,14 @@ class ConfigError(ValueError):
 
     def __init__(self, problems: list[str]):
         self.problems = problems
-        super().__init__(f"{len(problems)} config problem(s):\n" + "\n".join(f"  {p}" for p in problems))
+        super().__init__(
+            f"{len(problems)} config problem(s):\n"
+            + "\n".join(f"  {p}" for p in problems)
+        )
 
 
 # --- the catalogue -----------------------------------------------------------
+
 
 @dataclass(frozen=True)
 class Section:
@@ -85,7 +90,7 @@ class Member:
 class Dimension:
     id: str
     label: str
-    members: dict[str, Member]                    # in display order
+    members: dict[str, Member]  # in display order
     description: str | None = None
     ordered: bool = False
     role: str | None = None
@@ -132,7 +137,7 @@ class Metric:
 @dataclass(frozen=True)
 class DatasetDimension:
     id: str
-    members: tuple[str, ...]                      # the dataset's members, in display order
+    members: tuple[str, ...]  # the dataset's members, in display order
     default: str | None = None
     labels: dict[str, str] = field(default_factory=dict)
 
@@ -141,9 +146,9 @@ class DatasetDimension:
 class Dataset:
     id: str
     title: str
-    metrics: dict[str, Metric]                    # in display order
+    metrics: dict[str, Metric]  # in display order
     dimensions: dict[str, DatasetDimension]
-    sources: tuple[dict, ...] = ()                # C2 `source` entries, as written
+    sources: tuple[dict, ...] = ()  # C2 `source` entries, as written
     display: dict = field(default_factory=dict)
     kind: str = "values"
     x: dict | None = None
@@ -183,7 +188,7 @@ class Catalogue:
     dimensions: dict[str, Dimension]
     boundary_sets: dict[str, BoundarySet]
     countries: dict[str, dict]
-    datasets: dict[str, Dataset]                  # by section order, then `order`, then id
+    datasets: dict[str, Dataset]  # by section order, then `order`, then id
 
     def members(self, dataset_id: str, dimension: str) -> tuple[str, ...]:
         return self.datasets[dataset_id].dimensions[dimension].members
@@ -195,18 +200,23 @@ class Catalogue:
 
 # --- loading -----------------------------------------------------------------
 
+
 def schema_dir(path: str | Path | None = None) -> Path:
     return Path(path or os.environ.get(SCHEMA_ENV) or SCHEMA_DIR)
 
 
-def validators(path: str | Path | None = None) -> tuple[jsonschema.Validator, jsonschema.Validator]:
+def validators(
+    path: str | Path | None = None,
+) -> tuple[jsonschema.Validator, jsonschema.Validator]:
     """(dataset validator, vocabulary validator) from the C2 schema files."""
     root = schema_dir(path)
     out = []
     for name in (DATASET_SCHEMA, VOCABULARY_SCHEMA):
         file = root / name
         if not file.is_file():
-            raise FileNotFoundError(f"C2 schema {file} not found; pass schema_dir or set {SCHEMA_ENV}")
+            raise FileNotFoundError(
+                f"C2 schema {file} not found; pass schema_dir or set {SCHEMA_ENV}"
+            )
         schema = json.loads(file.read_text())
         cls = jsonschema.validators.validator_for(schema)
         cls.check_schema(schema)
@@ -223,11 +233,18 @@ def _read_yaml(path: Path, problems: list[str], name: str):
 
 
 def _schema_problems(validator, document, name: str) -> list[str]:
-    return [f"{name}: {'/'.join(map(str, e.absolute_path)) or '(root)'}: {e.message}"
-            for e in sorted(validator.iter_errors(document), key=lambda e: list(map(str, e.absolute_path)))]
+    return [
+        f"{name}: {'/'.join(map(str, e.absolute_path)) or '(root)'}: {e.message}"
+        for e in sorted(
+            validator.iter_errors(document),
+            key=lambda e: list(map(str, e.absolute_path)),
+        )
+    ]
 
 
-def load_catalogue(config_dir: str | Path = CONFIG_DIR, schema_dir: str | Path | None = None) -> Catalogue:
+def load_catalogue(
+    config_dir: str | Path = CONFIG_DIR, schema_dir: str | Path | None = None
+) -> Catalogue:
     """Load every file under `config_dir`, validate and cross-check it. Raises ConfigError listing all problems."""
     root = Path(config_dir)
     if not root.is_dir():
@@ -240,7 +257,13 @@ def load_catalogue(config_dir: str | Path = CONFIG_DIR, schema_dir: str | Path |
     if not vocab_files:
         problems.append(f"{root}: no vocabulary*.yaml file")
 
-    vocab: dict[str, dict] = {"sections": {}, "units": {}, "dimensions": {}, "boundary_sets": {}, "countries": {}}
+    vocab: dict[str, dict] = {
+        "sections": {},
+        "units": {},
+        "dimensions": {},
+        "boundary_sets": {},
+        "countries": {},
+    }
     for path in vocab_files:
         name = str(path.relative_to(root))
         document = _read_yaml(path, problems, name)
@@ -253,7 +276,9 @@ def load_catalogue(config_dir: str | Path = CONFIG_DIR, schema_dir: str | Path |
         for part, entries in document.items():
             for key, value in entries.items():
                 if key in vocab[part]:
-                    problems.append(f"{name}: {part}.{key} is already defined in another vocabulary file")
+                    problems.append(
+                        f"{name}: {part}.{key} is already defined in another vocabulary file"
+                    )
                 vocab[part][key] = value
     _check_vocabulary(vocab, problems)
 
@@ -269,7 +294,9 @@ def load_catalogue(config_dir: str | Path = CONFIG_DIR, schema_dir: str | Path |
             continue
         expected = path.relative_to(root).with_suffix("").as_posix()
         if document["id"] != expected:
-            problems.append(f"{name}: id {document['id']} does not match the file path ({expected})")
+            problems.append(
+                f"{name}: id {document['id']} does not match the file path ({expected})"
+            )
         if document["id"] in raw:
             problems.append(f"{name}: dataset {document['id']} is defined twice")
         raw[document["id"]] = (path, document)
@@ -283,7 +310,10 @@ def load_catalogue(config_dir: str | Path = CONFIG_DIR, schema_dir: str | Path |
 def _members_of(dimension: dict) -> dict:
     if "range" in dimension:
         r = dimension["range"]
-        return {str(i): {"label": str(i), "value": i} for i in range(r["from"], r["to"] + 1, r.get("step", 1))}
+        return {
+            str(i): {"label": str(i), "value": i}
+            for i in range(r["from"], r["to"] + 1, r.get("step", 1))
+        }
     return dimension["members"]
 
 
@@ -301,19 +331,37 @@ def _check_vocabulary(vocab: dict, problems: list[str]):
     for set_id, spec in sets.items():
         numbers = _level_numbers(spec)
         if len(set(numbers)) != len(numbers) or numbers != sorted(numbers):
-            problems.append(f"vocabulary: {set_id}: levels must be distinct and increasing")
+            problems.append(
+                f"vocabulary: {set_id}: levels must be distinct and increasing"
+            )
         kind = spec.get("kind", "admin")
         if kind == "admin" and numbers[0] != 0:
-            problems.append(f"vocabulary: {set_id}: an admin set starts at level 0, the country")
-        if kind == "overlay" and sets.get(spec["countries"]["from"], {}).get("kind", "admin") != "admin":
-            problems.append(f"vocabulary: {set_id}: countries.from must name an admin set")
+            problems.append(
+                f"vocabulary: {set_id}: an admin set starts at level 0, the country"
+            )
+        if (
+            kind == "overlay"
+            and sets.get(spec["countries"]["from"], {}).get("kind", "admin") != "admin"
+        ):
+            problems.append(
+                f"vocabulary: {set_id}: countries.from must name an admin set"
+            )
         if kind == "overlay" and spec["countries"]["from"] not in sets:
-            problems.append(f"vocabulary: {set_id}: unknown set {spec['countries']['from']} in countries.from")
+            problems.append(
+                f"vocabulary: {set_id}: unknown set {spec['countries']['from']} in countries.from"
+            )
     for iso3, spec in vocab["countries"].items():
-        if "boundary_set" in spec and sets.get(spec["boundary_set"], {}).get("kind", "admin") != "admin":
-            problems.append(f"vocabulary: countries.{iso3}: boundary_set must be an admin set")
+        if (
+            "boundary_set" in spec
+            and sets.get(spec["boundary_set"], {}).get("kind", "admin") != "admin"
+        ):
+            problems.append(
+                f"vocabulary: countries.{iso3}: boundary_set must be an admin set"
+            )
         if "boundary_set" in spec and spec["boundary_set"] not in sets:
-            problems.append(f"vocabulary: countries.{iso3}: unknown boundary set {spec['boundary_set']}")
+            problems.append(
+                f"vocabulary: countries.{iso3}: unknown boundary set {spec['boundary_set']}"
+            )
     for dim_id, dim in vocab["dimensions"].items():
         codes = [m["code"] for m in _members_of(dim).values() if "code" in m]
         if len(codes) != len(set(codes)):
@@ -322,6 +370,7 @@ def _check_vocabulary(vocab: dict, problems: list[str]):
 
 def _cross_check(name: str, d: dict, vocab: dict, problems: list[str]):
     """The references in one dataset file. The checks of examples/check.py, plus defaults and display hints."""
+
     def fail(message):
         problems.append(f"{name}: {message}")
 
@@ -334,12 +383,18 @@ def _cross_check(name: str, d: dict, vocab: dict, problems: list[str]):
             fail(f"unknown dimension {dim}")
             continue
         known = _members_of(vocab["dimensions"][dim])
-        for member in [*spec.get("members", []), *filter(None, [spec.get("default")]), *spec.get("labels", {})]:
+        for member in [
+            *spec.get("members", []),
+            *filter(None, [spec.get("default")]),
+            *spec.get("labels", {}),
+        ]:
             if member not in known:
                 fail(f"{dim}: unknown member {member}")
         allowed[dim] = set(spec.get("members") or known)
         if "default" in spec and spec["default"] not in allowed[dim]:
-            fail(f"{dim}: default {spec['default']} is not one of the dataset's members")
+            fail(
+                f"{dim}: default {spec['default']} is not one of the dataset's members"
+            )
     metrics = d["metrics"]
     for metric, spec in metrics.items():
         if spec["unit"] not in vocab["units"]:
@@ -349,8 +404,12 @@ def _cross_check(name: str, d: dict, vocab: dict, problems: list[str]):
                 fail(f"{metric}: dimension {dim} is not listed under dimensions")
         if spec.get("aggregation") == "weighted_mean" and "weight" not in spec:
             fail(f"{metric}: weighted_mean needs a weight")
-        if "weight" in spec and not re.fullmatch(r"[a-z][a-z0-9-]*/[a-z][a-z0-9-]*:[a-z][a-z0-9_]*", spec["weight"]):
-            fail(f"{metric}: weight {spec['weight']} is not {{section}}/{{dataset}}:{{metric}}")
+        if "weight" in spec and not re.fullmatch(
+            r"[a-z][a-z0-9-]*/[a-z][a-z0-9-]*:[a-z][a-z0-9_]*", spec["weight"]
+        ):
+            fail(
+                f"{metric}: weight {spec['weight']} is not {{section}}/{{dataset}}:{{metric}}"
+            )
         derive = spec.get("derive", {})
         if "share_of" in derive:
             base = metrics.get(derive["share_of"])
@@ -360,7 +419,9 @@ def _cross_check(name: str, d: dict, vocab: dict, problems: list[str]):
                 for assignment in derive["total"]:
                     for dim, member in assignment.items():
                         if dim not in base.get("dimensions", []):
-                            fail(f"{metric}: total names {dim}, which {derive['share_of']} is not keyed by")
+                            fail(
+                                f"{metric}: total names {dim}, which {derive['share_of']} is not keyed by"
+                            )
                         elif dim in allowed and member not in allowed[dim]:
                             fail(f"{metric}: total names {dim}={member}, not a member")
         if "aggregate_of" in derive:
@@ -370,11 +431,17 @@ def _cross_check(name: str, d: dict, vocab: dict, problems: list[str]):
             elif base.get("aggregation", "none") == "none":
                 fail(f"{metric}: {derive['aggregate_of']} has aggregation none")
             elif base.get("aggregation") == "weighted_mean" and "weight" not in base:
-                fail(f"{metric}: {derive['aggregate_of']} is a weighted mean without a weight")
+                fail(
+                    f"{metric}: {derive['aggregate_of']} is a weighted mean without a weight"
+                )
             for target in derive["to"]:
                 if vocab["boundary_sets"].get(target, {}).get("kind") != "group":
                     fail(f"{metric}: {target} is not a group set")
-    if d.get("kind") == "curve" and d.get("x", {}).get("unit") and d["x"]["unit"] not in vocab["units"]:
+    if (
+        d.get("kind") == "curve"
+        and d.get("x", {}).get("unit")
+        and d["x"]["unit"] not in vocab["units"]
+    ):
         fail(f"x: unknown unit {d['x']['unit']}")
 
     display = d.get("display", {})
@@ -409,7 +476,9 @@ def _cross_check(name: str, d: dict, vocab: dict, problems: list[str]):
             stored = [m for m, s in metrics.items() if "derive" not in s]
             templated = any("metric" in rule for rule in source.get("rules", []))
             if len(stored) != 1 and not templated:
-                fail("a long source without a metric column needs rules that name the metric, or one stored metric")
+                fail(
+                    "a long source without a metric column needs rules that name the metric, or one stored metric"
+                )
         for column, dim in source.get("columns", {}).items():
             if dim not in used:
                 fail(f"source.columns: {column} maps to unknown dimension {dim}")
@@ -417,7 +486,11 @@ def _cross_check(name: str, d: dict, vocab: dict, problems: list[str]):
             for dim in rule.get("dims", {}):
                 if dim not in used:
                     fail(f"source.rules: unknown dimension {dim}")
-            if "metric" in rule and "{" not in rule["metric"] and rule["metric"] not in metrics:
+            if (
+                "metric" in rule
+                and "{" not in rule["metric"]
+                and rule["metric"] not in metrics
+            ):
                 fail(f"source.rules: unknown metric {rule['metric']}")
         for column in source.get("value_columns", []):
             if "{" not in column["metric"] and column["metric"] not in metrics:
@@ -443,62 +516,125 @@ def _metric_dims(metrics: dict, metric: str) -> list[str]:
     spec = metrics[metric]
     derive = spec.get("derive", {})
     base = derive.get("share_of") or derive.get("aggregate_of")
-    return metrics[base].get("dimensions", []) if base in metrics else spec.get("dimensions", [])
+    return (
+        metrics[base].get("dimensions", [])
+        if base in metrics
+        else spec.get("dimensions", [])
+    )
 
 
 def _build(vocab: dict, raw: dict[str, tuple[Path, dict]]) -> Catalogue:
     def opt(d: dict, key: str):
         return d.get(key)
 
-    sections = {k: Section(k, v["title"], opt(v, "description")) for k, v in vocab["sections"].items()}
+    sections = {
+        k: Section(k, v["title"], opt(v, "description"))
+        for k, v in vocab["sections"].items()
+    }
     units = {k: Unit(k, v["label"], v["quantity"]) for k, v in vocab["units"].items()}
     dimensions = {
         k: Dimension(
-            k, v["label"],
-            {mid: Member(mid, m["label"], opt(m, "short_label"), opt(m, "description"), opt(m, "value"), opt(m, "code"))
-             for mid, m in _members_of(v).items()},
-            opt(v, "description"), bool(v.get("ordered", False)), opt(v, "role"))
-        for k, v in vocab["dimensions"].items()}
+            k,
+            v["label"],
+            {
+                mid: Member(
+                    mid,
+                    m["label"],
+                    opt(m, "short_label"),
+                    opt(m, "description"),
+                    opt(m, "value"),
+                    opt(m, "code"),
+                )
+                for mid, m in _members_of(v).items()
+            },
+            opt(v, "description"),
+            bool(v.get("ordered", False)),
+            opt(v, "role"),
+        )
+        for k, v in vocab["dimensions"].items()
+    }
     boundary_sets = {
-        k: BoundarySet(k, v["title"], v.get("kind", "admin"), tuple(v["levels"]), opt(v, "countries"),
-                       opt(v, "attribution"), opt(v, "attribution_url"))
-        for k, v in vocab["boundary_sets"].items()}
+        k: BoundarySet(
+            k,
+            v["title"],
+            v.get("kind", "admin"),
+            tuple(v["levels"]),
+            opt(v, "countries"),
+            opt(v, "attribution"),
+            opt(v, "attribution_url"),
+        )
+        for k, v in vocab["boundary_sets"].items()
+    }
     section_order = list(sections)
 
     def sort_key(item):
         dataset_id, (_, d) = item
-        return section_order.index(d["id"].split("/")[0]), d.get("order", 1 << 30), dataset_id
+        return (
+            section_order.index(d["id"].split("/")[0]),
+            d.get("order", 1 << 30),
+            dataset_id,
+        )
 
     datasets = {}
     for dataset_id, (path, d) in sorted(raw.items(), key=sort_key):
         metrics = {
-            k: Metric(k, m["label"], m["unit"], tuple(m.get("dimensions", [])), m.get("aggregation", "none"),
-                      opt(m, "weight"), opt(m, "description"), opt(m, "source_note"), opt(m, "derive"))
-            for k, m in d["metrics"].items()}
+            k: Metric(
+                k,
+                m["label"],
+                m["unit"],
+                tuple(m.get("dimensions", [])),
+                m.get("aggregation", "none"),
+                opt(m, "weight"),
+                opt(m, "description"),
+                opt(m, "source_note"),
+                opt(m, "derive"),
+            )
+            for k, m in d["metrics"].items()
+        }
         dims = {
-            k: DatasetDimension(k, tuple(v.get("members") or dimensions[k].members), opt(v, "default"),
-                                dict(v.get("labels", {})))
-            for k, v in d.get("dimensions", {}).items()}
+            k: DatasetDimension(
+                k,
+                tuple(v.get("members") or dimensions[k].members),
+                opt(v, "default"),
+                dict(v.get("labels", {})),
+            )
+            for k, v in d.get("dimensions", {}).items()
+        }
         datasets[dataset_id] = Dataset(
-            dataset_id, d["title"], metrics, dims, tuple(_sources(d)), dict(d.get("display", {})),
-            d.get("kind", "values"), opt(d, "x"), opt(d, "description"), opt(d, "documentation"),
-            opt(d, "source_note"), opt(d, "order"), path)
-    return Catalogue(sections, units, dimensions, boundary_sets, dict(vocab["countries"]), datasets)
+            dataset_id,
+            d["title"],
+            metrics,
+            dims,
+            tuple(_sources(d)),
+            dict(d.get("display", {})),
+            d.get("kind", "values"),
+            opt(d, "x"),
+            opt(d, "description"),
+            opt(d, "documentation"),
+            opt(d, "source_note"),
+            opt(d, "order"),
+            path,
+        )
+    return Catalogue(
+        sections, units, dimensions, boundary_sets, dict(vocab["countries"]), datasets
+    )
 
 
 # --- reading source files ----------------------------------------------------
 
+
 @dataclass(frozen=True)
 class Placed:
     """One value, placed in the cube."""
+
     metric: str
-    dims: tuple[tuple[str, str], ...]             # sorted (dimension, member) pairs
-    boundary_set: str | None                      # None: the country's admin set
+    dims: tuple[tuple[str, str], ...]  # sorted (dimension, member) pairs
+    boundary_set: str | None  # None: the country's admin set
     iso3: str | None
     level: int | None
     area_id: str
-    value: float | None                           # None: published empty
-    x: float | None = None                        # curve datasets
+    value: float | None  # None: published empty
+    x: float | None = None  # curve datasets
 
     @property
     def series(self) -> tuple[str, tuple[tuple[str, str], ...]]:
@@ -507,29 +643,32 @@ class Placed:
 
 @dataclass(frozen=True)
 class Skipped:
-    reason: str                                   # the rule's `skip` value
+    reason: str  # the rule's `skip` value
 
 
 @dataclass(frozen=True)
 class Unplaced:
     """A row (or a file, when line is None) the rules cannot place. A loader must fail on these."""
+
     message: str
 
 
 @dataclass(frozen=True)
 class SourceRow:
     path: Path
-    line: int | None                              # 1 is the header
+    line: int | None  # 1 is the header
     result: Placed | Skipped | Unplaced
 
 
-def source_files(source: dict, data_dir: str | Path) -> list[tuple[Path, dict[str, str]]]:
+def source_files(
+    source: dict, data_dir: str | Path
+) -> list[tuple[Path, dict[str, str]]]:
     """The files a source's pattern matches, with the `{iso3}` and `{level}` they were matched with."""
     root = Path(data_dir)
     pattern = source["files"]
     regex, glob_pattern, pos = "", "", 0
     for found in re.finditer(r"\{(iso3|level)\}|\*", pattern):
-        literal = pattern[pos:found.start()]
+        literal = pattern[pos : found.start()]
         regex += re.escape(literal)
         glob_pattern += literal
         name = found.group(1)
@@ -547,7 +686,9 @@ def source_files(source: dict, data_dir: str | Path) -> list[tuple[Path, dict[st
     for path in sorted(root.glob(glob_pattern)):
         found = re.fullmatch(regex, path.relative_to(root).as_posix())
         if found:
-            out.append((path, {k: v for k, v in found.groupdict().items() if v is not None}))
+            out.append(
+                (path, {k: v for k, v in found.groupdict().items() if v is not None})
+            )
     return out
 
 
@@ -557,7 +698,9 @@ class _Rows:
     def __init__(self, catalogue: Catalogue, dataset: Dataset, source: dict):
         self.catalogue, self.dataset, self.source = catalogue, dataset, source
         self.column_of = {dim: dim for dim in dataset.dimensions}
-        self.column_of.update({dim: col for col, dim in source.get("columns", {}).items()})
+        self.column_of.update(
+            {dim: col for col, dim in source.get("columns", {}).items()}
+        )
         self.stored = list(dataset.stored_metrics)
 
     def fill(self, template: str, variables: dict, dim: str | None) -> str:
@@ -566,6 +709,7 @@ class _Rows:
             if match.group(2) == "code":
                 return self.catalogue.dimensions[dim].by_code(value)
             return value
+
         return _TEMPLATE.sub(sub, template)
 
     def member(self, dim: str, value: str) -> str:
@@ -579,15 +723,23 @@ class _Rows:
         variables, metric, dims = dict(row), None, {}
         for rule in source.get("rules", []):
             when = rule.get("when", {})
-            if not all(row.get(c) in ([v] if isinstance(v, str) else v) for c, v in when.items()):
+            if not all(
+                row.get(c) in ([v] if isinstance(v, str) else v)
+                for c, v in when.items()
+            ):
                 continue
-            found = {c: re.fullmatch(p, row.get(c) or "") for c, p in rule.get("match", {}).items()}
+            found = {
+                c: re.fullmatch(p, row.get(c) or "")
+                for c, p in rule.get("match", {}).items()
+            }
             if not all(found.values()):
                 continue
             if "skip" in rule:
                 return rule["skip"]
             for m in found.values():
-                variables.update({k: v for k, v in m.groupdict().items() if v is not None})
+                variables.update(
+                    {k: v for k, v in m.groupdict().items() if v is not None}
+                )
             metric = rule.get("metric")
             dims = dict(rule.get("dims", {}))
             break
@@ -602,31 +754,61 @@ class _Rows:
             raise ValueError(f"no stored metric for row (got {metric!r})")
         out = {}
         for dim in self.dataset.metrics[metric].dimensions:
-            value = self.fill(dims[dim], variables, dim) if dim in dims else row.get(self.column_of[dim]) or ""
+            value = (
+                self.fill(dims[dim], variables, dim)
+                if dim in dims
+                else row.get(self.column_of[dim]) or ""
+            )
             if value == "":
-                continue                          # the dimension does not apply to this series
+                continue  # the dimension does not apply to this series
             out[dim] = self.member(dim, value)
         unexpected = set(dims) - set(self.dataset.metrics[metric].dimensions)
         if unexpected:
-            raise ValueError(f"{metric}: rule assigns {sorted(unexpected)}, which the metric is not keyed by")
-        if "unit" in source and row[source["unit"]] != self.dataset.metrics[metric].unit:
-            raise ValueError(f"{metric}: unit {row[source['unit']]!r}, expected {self.dataset.metrics[metric].unit!r}")
+            raise ValueError(
+                f"{metric}: rule assigns {sorted(unexpected)}, which the metric is not keyed by"
+            )
+        if (
+            "unit" in source
+            and row[source["unit"]] != self.dataset.metrics[metric].unit
+        ):
+            raise ValueError(
+                f"{metric}: unit {row[source['unit']]!r}, expected {self.dataset.metrics[metric].unit!r}"
+            )
         return metric, out
 
     def known_columns(self) -> set[str]:
         source, keys = self.source, self.source.get("keys", {})
-        known = {keys.get("area"), keys.get("iso3"), source.get("value", "value"), source.get("unit"),
-                 source.get("metric"), source.get("x"), *source.get("ignore", []), *source.get("columns", {}),
-                 *self.dataset.dimensions,
-                 *(c for r in source.get("rules", []) for c in [*r.get("when", {}), *r.get("match", {})])}
+        known = {
+            keys.get("area"),
+            keys.get("iso3"),
+            source.get("value", "value"),
+            source.get("unit"),
+            source.get("metric"),
+            source.get("x"),
+            *source.get("ignore", []),
+            *source.get("columns", {}),
+            *self.dataset.dimensions,
+            *(
+                c
+                for r in source.get("rules", [])
+                for c in [*r.get("when", {}), *r.get("match", {})]
+            ),
+        }
         if isinstance(keys.get("level"), dict):
             known.add(keys["level"]["column"])
         return known - {None}
 
-    def wide_columns(self, header: list[str]) -> tuple[dict[str, tuple[str, dict]], list[str], list[str]]:
+    def wide_columns(
+        self, header: list[str]
+    ) -> tuple[dict[str, tuple[str, dict]], list[str], list[str]]:
         """(value column -> (metric, dims), columns ignored, columns matching several value_columns)."""
         source, keys = self.source, self.source.get("keys", {})
-        structural = {source.get("x"), keys.get("area"), keys.get("iso3"), *self.dataset.dimensions}
+        structural = {
+            source.get("x"),
+            keys.get("area"),
+            keys.get("iso3"),
+            *self.dataset.dimensions,
+        }
         if isinstance(keys.get("level"), dict):
             structural.add(keys["level"]["column"])
         mapped, ignored, ambiguous = {}, [], []
@@ -635,9 +817,15 @@ class _Rows:
                 continue
             hits = []
             for spec in source["value_columns"]:
-                match = re.fullmatch(spec["match"], column) if "match" in spec else column == spec.get("column")
+                match = (
+                    re.fullmatch(spec["match"], column)
+                    if "match" in spec
+                    else column == spec.get("column")
+                )
                 if match:
-                    hits.append((spec, match.groupdict() if hasattr(match, "groupdict") else {}))
+                    hits.append(
+                        (spec, match.groupdict() if hasattr(match, "groupdict") else {})
+                    )
             if not hits:
                 ignored.append(column)
             elif len(hits) > 1:
@@ -645,7 +833,10 @@ class _Rows:
             else:
                 spec, variables = hits[0]
                 metric = self.fill(spec["metric"], variables, None)
-                dims = {dim: self.member(dim, self.fill(t, variables, dim)) for dim, t in spec.get("dims", {}).items()}
+                dims = {
+                    dim: self.member(dim, self.fill(t, variables, dim))
+                    for dim, t in spec.get("dims", {}).items()
+                }
                 mapped[column] = (metric, dims)
         return mapped, ignored, ambiguous
 
@@ -654,8 +845,12 @@ def _number(text: str | None) -> float | None:
     return None if text is None or text.strip() == "" else float(text)
 
 
-def read_source(catalogue: Catalogue, dataset: Dataset | str, source: dict | int, data_dir: str | Path
-                ) -> Iterator[SourceRow]:
+def read_source(
+    catalogue: Catalogue,
+    dataset: Dataset | str,
+    source: dict | int,
+    data_dir: str | Path,
+) -> Iterator[SourceRow]:
     """Apply one source's rules to its files under `data_dir`. One SourceRow per value (long: per row)."""
     if isinstance(dataset, str):
         dataset = catalogue.datasets[dataset]
@@ -676,16 +871,32 @@ def read_source(catalogue: Catalogue, dataset: Dataset | str, source: dict | int
                     yield SourceRow(path, 1, Unplaced(f"value columns: {error}"))
                     continue
                 if ambiguous:
-                    yield SourceRow(path, 1, Unplaced(f"columns match several value_columns: {ambiguous}"))
+                    yield SourceRow(
+                        path,
+                        1,
+                        Unplaced(f"columns match several value_columns: {ambiguous}"),
+                    )
                     continue
                 for metric, _ in mapped.values():
                     if metric not in rows.stored:
-                        yield SourceRow(path, 1, Unplaced(f"no stored metric {metric!r}"))
+                        yield SourceRow(
+                            path, 1, Unplaced(f"no stored metric {metric!r}")
+                        )
                         break
                 else:
                     row_dims = [d for d in dataset.dimensions if d in header]
                     for number, row in enumerate(reader, 2):
-                        yield from _wide_row(rows, path, number, row, mapped, row_dims, keys, from_path, boundary_set)
+                        yield from _wide_row(
+                            rows,
+                            path,
+                            number,
+                            row,
+                            mapped,
+                            row_dims,
+                            keys,
+                            from_path,
+                            boundary_set,
+                        )
                 continue
 
             unknown = [c for c in header if c not in rows.known_columns()]
@@ -702,12 +913,22 @@ def read_source(catalogue: Catalogue, dataset: Dataset | str, source: dict | int
                     where = _where(row, keys, from_path, boundary_set)
                     value = _number(row[source.get("value", "value")])
                 except (KeyError, ValueError) as error:
-                    yield SourceRow(path, number, Unplaced(f"{type(error).__name__}: {error}"))
+                    yield SourceRow(
+                        path, number, Unplaced(f"{type(error).__name__}: {error}")
+                    )
                     continue
-                yield SourceRow(path, number, Placed(metric, tuple(sorted(dims.items())), boundary_set, *where, value))
+                yield SourceRow(
+                    path,
+                    number,
+                    Placed(
+                        metric, tuple(sorted(dims.items())), boundary_set, *where, value
+                    ),
+                )
 
 
-def _wide_row(rows: _Rows, path, number, row, mapped, row_dims, keys, from_path, boundary_set):
+def _wide_row(
+    rows: _Rows, path, number, row, mapped, row_dims, keys, from_path, boundary_set
+):
     try:
         where = _where(row, keys, from_path, boundary_set)
         extra = {dim: rows.member(dim, row[dim]) for dim in row_dims if row[dim] != ""}
@@ -720,19 +941,31 @@ def _wide_row(rows: _Rows, path, number, row, mapped, row_dims, keys, from_path,
         try:
             unexpected = set(keyed) - set(rows.dataset.metrics[metric].dimensions)
             if unexpected:
-                raise ValueError(f"{column}: {metric} is not keyed by {sorted(unexpected)}")
+                raise ValueError(
+                    f"{column}: {metric} is not keyed by {sorted(unexpected)}"
+                )
             value = _number(row[column])
         except (KeyError, ValueError) as error:
             yield SourceRow(path, number, Unplaced(f"{type(error).__name__}: {error}"))
             continue
-        yield SourceRow(path, number, Placed(metric, tuple(sorted(keyed.items())), boundary_set, *where, value, x))
+        yield SourceRow(
+            path,
+            number,
+            Placed(
+                metric, tuple(sorted(keyed.items())), boundary_set, *where, value, x
+            ),
+        )
 
 
-def _where(row: dict, keys: dict, from_path: dict, boundary_set: str | None) -> tuple[str | None, int | None, str]:
+def _where(
+    row: dict, keys: dict, from_path: dict, boundary_set: str | None
+) -> tuple[str | None, int | None, str]:
     """(iso3, level, area_id) of a row."""
     iso3 = row[keys["iso3"]] if "iso3" in keys else from_path.get("iso3")
     if "iso3" in keys and "iso3" in from_path and iso3 != from_path["iso3"]:
-        raise ValueError(f"{keys['iso3']}={iso3!r} but the path is for {from_path['iso3']}")
+        raise ValueError(
+            f"{keys['iso3']}={iso3!r} but the path is for {from_path['iso3']}"
+        )
     level = keys.get("level")
     if isinstance(level, dict):
         value = row[level["column"]]
@@ -745,7 +978,7 @@ def _where(row: dict, keys: dict, from_path: dict, boundary_set: str | None) -> 
         area = row[keys["area"]]
         if area == "":
             raise ValueError(f"empty area id in {keys['area']}")
-    else:                                         # country-level values only
+    else:  # country-level values only
         if iso3 is None:
             raise ValueError("no area column and no iso3")
         area, level = iso3, 0 if level is None else level

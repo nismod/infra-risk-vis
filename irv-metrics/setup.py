@@ -5,6 +5,7 @@ pawehe's `backend/`). A source checkout or an editable install finds them there;
 a built wheel gets a copy under `irv_metrics/_data/`, which `irv_metrics.config`
 prefers when present. Everything else is in pyproject.toml.
 """
+
 from pathlib import Path
 import shutil
 
@@ -24,8 +25,12 @@ class BuildPyWithData(build_py):
         for rel in DATA:
             source, dest = ROOT / rel, target / rel
             if source.is_dir():
-                shutil.copytree(source, dest, dirs_exist_ok=True,
-                                ignore=shutil.ignore_patterns("__pycache__", "README.md"))
+                shutil.copytree(
+                    source,
+                    dest,
+                    dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("__pycache__", "README.md"),
+                )
             else:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, dest)

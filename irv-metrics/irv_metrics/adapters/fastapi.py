@@ -11,6 +11,7 @@ Environment: DATABASE_URL; CORS_ORIGINS (default *); IRV_METRICS_DOWNLOADS=0 tur
 /v1 downloads off; IRV_METRICS_COUNTRIES=KEN serves one country;
 IRV_METRICS_STATEMENT_TIMEOUT_MS (default 30000).
 """
+
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
@@ -26,11 +27,23 @@ from . import legacy
 
 STATEMENT_TIMEOUT_MS = int(os.environ.get("IRV_METRICS_STATEMENT_TIMEOUT_MS", "30000"))
 
-pool = ConnectionPool(os.environ.get("DATABASE_URL", DEFAULT_DSN), open=False, min_size=1, max_size=8, timeout=10,
-                      kwargs={"options": f"-c search_path={SCHEMA_NAME},public -c statement_timeout={STATEMENT_TIMEOUT_MS}"})
+pool = ConnectionPool(
+    os.environ.get("DATABASE_URL", DEFAULT_DSN),
+    open=False,
+    min_size=1,
+    max_size=8,
+    timeout=10,
+    kwargs={
+        "options": f"-c search_path={SCHEMA_NAME},public -c statement_timeout={STATEMENT_TIMEOUT_MS}"
+    },
+)
 
-service = Service(pool, downloads=os.environ.get("IRV_METRICS_DOWNLOADS", "1") != "0",
-                  countries={c for c in os.environ.get("IRV_METRICS_COUNTRIES", "").split(",") if c} or None)
+service = Service(
+    pool,
+    downloads=os.environ.get("IRV_METRICS_DOWNLOADS", "1") != "0",
+    countries={c for c in os.environ.get("IRV_METRICS_COUNTRIES", "").split(",") if c}
+    or None,
+)
 legacy_router, catalog = legacy.create_router(pool)
 
 
@@ -45,14 +58,23 @@ async def lifespan(_app):
 
 app = FastAPI(title="GRI risk data API", version="0.3.0", lifespan=lifespan)
 # The web app calls the API directly from the browser (NEXT_PUBLIC_NATIONAL_API_URL).
-app.add_middleware(CORSMiddleware, allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","), allow_methods=["GET"],
-                   allow_headers=["*"], expose_headers=["ETag"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
+    allow_methods=["GET"],
+    allow_headers=["*"],
+    expose_headers=["ETag"],
+)
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "series": len(catalog.series), "areas": len(catalog.areas),
-            "version": service.state.version if service.state else None}
+    return {
+        "status": "ok",
+        "series": len(catalog.series),
+        "areas": len(catalog.areas),
+        "version": service.state.version if service.state else None,
+    }
 
 
 app.include_router(create_router(service))

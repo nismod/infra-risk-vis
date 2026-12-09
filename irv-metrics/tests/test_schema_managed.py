@@ -3,12 +3,15 @@
 Needs a PostGIS database (DATABASE_URL); skipped without one. Everything runs in
 one transaction that is rolled back.
 """
+
 import os
 
 import pytest
 
 psycopg = pytest.importorskip("psycopg")
-pytestmark = pytest.mark.skipif(not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (PostGIS)")
+pytestmark = pytest.mark.skipif(
+    not os.environ.get("DATABASE_URL"), reason="needs DATABASE_URL (PostGIS)"
+)
 
 from irv_metrics.loaders import common  # noqa: E402
 
@@ -25,7 +28,9 @@ def cur():
 
 
 def managed(cur):
-    cur.execute("CREATE TABLE IF NOT EXISTS public.alembic_version (version_num varchar(32) PRIMARY KEY)")
+    cur.execute(
+        "CREATE TABLE IF NOT EXISTS public.alembic_version (version_num varchar(32) PRIMARY KEY)"
+    )
 
 
 def test_unmanaged_database_creates_the_schema(cur):
