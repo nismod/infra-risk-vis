@@ -1,5 +1,4 @@
-"""Load network features from a single source file-layer to database.
-"""
+"""Load network features from a single source file-layer to database."""
 
 import os
 from datetime import datetime

@@ -1,5 +1,4 @@
-"""Write from database to GeoJSONSeq file for a single visualisation layer
-"""
+"""Write from database to GeoJSONSeq file for a single visualisation layer"""
 
 from operator import attrgetter
 
