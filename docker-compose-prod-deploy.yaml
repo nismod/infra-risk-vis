@@ -28,7 +28,7 @@ services:
     mem_limit: "250M"
 
   web-server:
-    image: ghcr.io/nismod/irv-frontend:0.42
+    image: ghcr.io/nismod/irv-frontend:0.43
     restart: always
     expose:
       - "80"
@@ -45,7 +45,7 @@ services:
     mem_limit: "250M"
 
   backend:
-    image: ghcr.io/nismod/gri-backend:1.10.0
+    image: ghcr.io/nismod/gri-backend:1.11.0
     restart: always
     volumes:
       - ./tileserver/raster/data:/data
