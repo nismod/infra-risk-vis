@@ -1,4 +1,5 @@
 import { makeConfig } from 'lib/helpers';
+import { cartoTileUrl } from './carto';
 
 export const BACKGROUNDS = makeConfig([
   {
@@ -8,11 +9,11 @@ export const BACKGROUNDS = makeConfig([
       id: 'light',
       type: 'raster',
       tiles: [
-        'https://tiles.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png',
-        'https://a.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png',
-        'https://b.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png',
-        'https://c.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png',
-        'https://d.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png',
+        cartoTileUrl('https://tiles.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png'),
+        cartoTileUrl('https://a.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png'),
+        cartoTileUrl('https://b.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png'),
+        cartoTileUrl('https://c.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png'),
+        cartoTileUrl('https://d.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png'),
       ],
       tileSize: 256,
     },

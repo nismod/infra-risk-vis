@@ -102,6 +102,11 @@ postgres in another.
 
 ### Run the frontend app in development mode
 
+If you have a CARTO API key, copy `.env.example` to `.env` and set
+`REACT_APP_CARTO_API_KEY` to your key. The key is sent with browser tile
+requests, so use a CARTO key configured for public client use. Restart the
+frontend after changing `.env`.
+
 Start the app server:
 
     npm start
