@@ -1,6 +1,7 @@
 """
 Standalone Snakemake helpers
 """
+
 from typing import List
 
 import pandas as pd

@@ -1,5 +1,4 @@
-"""Script to ingest categorical rasters into terracotta.
-"""
+"""Script to ingest categorical rasters into terracotta."""
 
 import csv
 import json

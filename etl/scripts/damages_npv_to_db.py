@@ -1,5 +1,5 @@
-"""Load expected damages from a single file to database
-"""
+"""Load expected damages from a single file to database"""
+
 import pandas
 
 from sqlalchemy.orm import Session

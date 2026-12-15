@@ -69,7 +69,6 @@ def ingest_files(
     to_ingest = []
     with driver.connect():
         for raster in raster_files:
-
             # This does an internal DB check after each insert
             dup_path = _check_duplicate_entry(raster, driver)
             if dup_path:
