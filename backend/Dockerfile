@@ -25,6 +25,16 @@ RUN python -m pip install .
 COPY ./backend /code/backend
 RUN python -m pip install --upgrade --compile .
 
+# Backport the BinaryIO import fix for Python 3.13 while keeping Terracotta 0.8
+# compatible with the existing tile metadata databases.
+RUN terracotta_dir="$(python -c 'from importlib.metadata import distribution; print(distribution("terracotta").locate_file("terracotta"))')" \
+    && sed -i 's/^from typing\.io import BinaryIO$/from typing import BinaryIO/' \
+        "$terracotta_dir/image.py" \
+        "$terracotta_dir/handlers/compute.py" \
+        "$terracotta_dir/handlers/rgb.py" \
+        "$terracotta_dir/handlers/singleband.py" \
+    && python -c 'from backend.app.internal.tiles.singleband import singleband'
+
 # Database migrations: run with `alembic upgrade head` from /code
 COPY alembic.ini /code/alembic.ini
 COPY ./migrations /code/migrations
