@@ -244,6 +244,13 @@ Pull requests and pushes to `main` build `ghcr.io/nismod/gri-backend:latest`.
 Pushes to `main` and pull requests from branches in this repository publish the
 image to GHCR. Fork and Dependabot pull requests build the image only.
 
+CI runs both test suites with a temporary PostGIS database. The job runs
+migrations to set up its own PostGIS sidecar, seeds a feature and metrics
+observations, and checks the features, v1 metrics, and legacy metrics APIs over
+HTTP. It also checks OpenAPI, the colormap API, and a PNG tile using a synthetic
+raster and a temporary Terracotta database. Both jobs must pass before the image
+is pushed to GHCR.
+
 To build and push the backend manually from a development machine:
 
 ```bash

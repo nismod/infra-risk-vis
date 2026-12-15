@@ -7,8 +7,25 @@ on:
     types: [published]
 
 jobs:
+  backend-tests:
+    uses: ./.github/workflows/backend-tests.yml
+    permissions:
+      contents: read
+
   build-and-push-image:
+    needs: backend-tests
     runs-on: ubuntu-latest
+    services:
+      db:
+        image: kartoza/postgis:14-3.1
+        env:
+          POSTGRES_DB: gri_tmp
+          POSTGRES_USER: gri_tmp
+          POSTGRES_PASS: password
+          ALLOW_IP_RANGE: 0.0.0.0/0
+        options: >-
+          --health-cmd "PGPASSWORD=password psql -h 127.0.0.1 -U gri_tmp -d gri_tmp -Atc 'SELECT postgis_version()'"
+          --health-interval 5s --health-timeout 5s --health-retries 24
     permissions:
       contents: read
       packages: write
@@ -28,7 +45,36 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4.4.1
 
-      - name: Log in to the Container registry
+      - name: Set the image tag
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          image_tag=latest
+          if [ "$GITHUB_EVENT_NAME" = release ]; then
+            image_tag="${RELEASE_TAG#v}"
+            if [ -z "$image_tag" ]; then
+              echo "Release tag must contain an image tag after removing the leading v" >&2
+              exit 1
+            fi
+          fi
+          echo "GRI_BACKEND_TAG=$image_tag" >> "$GITHUB_ENV"
+
+      - name: Build gri-backend
+        run: docker compose -f docker-compose-prod-build.yaml build backend
+
+      - name: Smoke-test the built image over HTTP
+        timeout-minutes: 2
+        env:
+          SMOKE_NETWORK: ${{ job.services.db.network }}
+        run: |
+          docker run --rm --pull=never --network "$SMOKE_NETWORK" \
+            --env PGHOST=db --env PGDATABASE=gri_tmp \
+            --env PGUSER=gri_tmp --env PGPASSWORD=password \
+            --mount "type=bind,source=$PWD/backend/tests/smoke_api.py,target=/smoke_api.py,readonly" \
+            "ghcr.io/nismod/gri-backend:$GRI_BACKEND_TAG" python /smoke_api.py
+
+      - name: Log in to the container registry
         if: env.PUBLISH_IMAGE == 'true'
         uses: docker/login-action@v4.8.0
         with:
@@ -36,22 +82,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build gri-backend
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: |
-          export GRI_BACKEND_TAG=latest
-          if [ "$GITHUB_EVENT_NAME" = release ]; then
-            GRI_BACKEND_TAG="${RELEASE_TAG#v}"
-            if [ -z "$GRI_BACKEND_TAG" ]; then
-              echo "Release tag must contain an image tag after removing the leading v" >&2
-              exit 1
-            fi
-          fi
-
-          build_options=()
-          if [ "$PUBLISH_IMAGE" = true ]; then
-            build_options+=(--push)
-          fi
-          docker compose -f docker-compose-prod-build.yaml build "${build_options[@]}" backend
+      - name: Push the tested image
+        if: env.PUBLISH_IMAGE == 'true'
+        run: docker compose -f docker-compose-prod-build.yaml push backend

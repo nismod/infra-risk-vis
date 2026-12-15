@@ -1,17 +1,7 @@
 name: Backend tests
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "backend/**"
-      - "irv-metrics/**"
-      - ".github/workflows/backend-tests.yml"
-  pull_request:
-    paths:
-      - "backend/**"
-      - "irv-metrics/**"
-      - ".github/workflows/backend-tests.yml"
+  workflow_call:
 
 permissions:
   contents: read
