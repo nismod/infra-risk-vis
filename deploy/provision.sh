@@ -6,10 +6,11 @@
 #
 
 # Swap in case of overload
-sudo fallocate -l 1G /swapfile
+sudo fallocate -l 2G /swapfile
 sudo chmod 600 /swapfile
 sudo mkswap /swapfile
 sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 # Install apt packages (NGINX, build requirements, GDAL)
 sudo apt-get update
@@ -32,7 +33,7 @@ sudo ln -s /snap/bin/certbot /usr/bin/certbot
 sudo certbot certonly --nginx
 
 # Install node
-NODE_VERSION=v16.17.0
+NODE_VERSION=v26.15.0
 DISTRO=linux-x64
 
 wget -nc https://nodejs.org/dist/$NODE_VERSION/node-$NODE_VERSION-$DISTRO.tar.xz
@@ -51,7 +52,9 @@ sudo chmod 775 /usr/local/lib/node/node-$NODE_VERSION/lib/node_modules/
 sudo chown :ubuntu /usr/local/lib/node/node-$NODE_VERSION/bin/
 sudo chmod 775 /usr/local/lib/node/node-$NODE_VERSION/bin/
 
-npm config set python /usr/bin/python3
+# node-gyp finds python via the PYTHON env var (npm no longer has a `python` config)
+echo 'export PYTHON=/usr/bin/python3' >> ~/.profile
+export PYTHON=/usr/bin/python3
 
 # Install vector tileserver
 npm i -g tileserver-gl-light

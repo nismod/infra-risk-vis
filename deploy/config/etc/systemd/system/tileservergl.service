@@ -7,7 +7,7 @@ Type=simple
 User=ubuntu
 Group=ubuntu
 WorkingDirectory=/var/www/tileserver/vector
-ExecStart=/usr/local/lib/node/node-v16.17.0/bin/tileserver-gl-light
+ExecStart=/usr/local/lib/node/node-v26.15.0/bin/tileserver-gl --public_url https://east-africa.infrastructureresilience.org/vector/
 Restart=on-failure
 
 [Install]

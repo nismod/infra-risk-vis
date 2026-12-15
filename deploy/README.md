@@ -46,7 +46,8 @@ terraform apply # rerun after any change to main.tf
 ```
 
 `provision.sh` contains installation instructions for an Ubuntu 20.04 server to
-install NGINX, setup SSL using CertBot, install node and tileserver-gl-light
+install NGINX, setup SSL using CertBot, install node, uv and set up swap. The vector tileserver is installed by `deploy.sh`
+(see below)
 
 Create a password file for HTTP Basic Authentication:
 
@@ -80,6 +81,13 @@ terracotta ingest \
 - nginx config to serve frontend assets directly and proxy tile requests to the
   tileserver
 - systemd service config to run the vector and raster tileservers as services
+
+The vector tileserver (`tileserver-gl-light`) is installed locally into
+`tileserver/vector/app` (versions pinned in its `package-lock.json`) and synced
+to `/var/www/tileserver/vector/app`, because `npm install` runs out of memory on
+the server. The local machine must be linux-x64 and use the same node version as
+the server (`.nvmrc`), and `sqlite3` must install a prebuilt binary rather than
+compile from source. `provision.sh` also sets up 4GB of swap.
 
 `deploy.sh` builds the frontend for deployment, uploads the build directory,
 data and tileserver config to a server, and restarts the tileservers. It assumes

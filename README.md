@@ -46,7 +46,7 @@ vector and raster tileservers, the app backend, and the app frontend.
 ### Node and npm
 
 The build and run steps use [node.js](https://nodejs.org/) - this provides the
-`npm` command.
+`npm` command. Use node v26 (see `.nvmrc`, e.g. `nvm install && nvm use`).
 
 Install required packages. Run from the project root:
 
