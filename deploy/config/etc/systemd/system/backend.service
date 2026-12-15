@@ -8,7 +8,7 @@ User=ubuntu
 Group=ubuntu
 WorkingDirectory=/var/www/backend
 EnvironmentFile=/var/www/backend/.env.prod
-ExecStart=gunicorn \
+ExecStart=/var/www/backend/.venv/bin/gunicorn \
             --workers 3 \
             --bind unix:backend.sock \
             -m 007 \

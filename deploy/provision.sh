@@ -19,8 +19,8 @@ sudo apt-get install -y \
   build-essential \
   gdal-bin \
   libgdal-dev \
-  python3-pip \
-  apache2-utils
+  apache2-utils \
+  libpq-dev
 
 # Set up SSL
 sudo snap install core
@@ -56,9 +56,27 @@ npm config set python /usr/bin/python3
 # Install vector tileserver
 npm i -g tileserver-gl-light
 
-# Install raster tileserver
-sudo pip install cython # must be available first to build dependencies
-sudo pip install gunicorn terracotta[recommended]
+# Install uv, to manage python environments
+curl -LsSf https://astral.sh/uv/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+
+# Install raster tileserver into its own virtual environment
+sudo mkdir -p /var/www/tileserver/raster
+sudo chown -R :ubuntu /var/www/tileserver
+sudo chmod -R 775 /var/www/tileserver
+uv venv --python 3.10 /var/www/tileserver/raster/.venv
+# cython must be available first to build dependencies
+uv pip install --python /var/www/tileserver/raster/.venv/bin/python cython numpy
+uv pip install --python /var/www/tileserver/raster/.venv/bin/python \
+  --no-binary rasterio rasterio==1.3.2
+uv pip install --python /var/www/tileserver/raster/.venv/bin/python \
+  gunicorn "terracotta[recommended]"
+
+# Create backend virtual environment (packages are installed by deploy.sh)
+sudo mkdir -p /var/www/backend
+sudo chown -R :ubuntu /var/www/backend
+sudo chmod -R 775 /var/www/backend
+uv venv --python 3.10 /var/www/backend/.venv
 
 sudo mkdir -p /var/www/tileserver/raster/data
 sudo mkdir -p /var/www/tileserver/vector/data

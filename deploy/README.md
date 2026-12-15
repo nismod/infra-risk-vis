@@ -111,31 +111,29 @@ sudo chown :www-data /var/www/tileserver/raster/terracotta.sock
 Initial setup
 
 ```bash
-# Python 3.10 on Ubuntu 20.04 needs to use PPA
-sudo add-apt-repository ppa:deadsnakes/ppa
+# System libraries for building rasterio and psycopg2
 sudo add-apt-repository ppa:ubuntugis/ubuntugis-unstable
 sudo apt update
-sudo apt install python3.10  python3.10-distutils
-sudo apt install python3.10-dev
-sudo apt install gdal-bin libgdal-dev
-curl https://bootstrap.pypa.io/get-pip.py | sudo python3.10
-# Install/upgrade Terracotta app requirements
-sudo python3.10 -m pip install --upgrade cython
-sudo python3.10 -m pip install --upgrade numpy
-sudo python3.10 -m pip install --upgrade --no-binary rasterio rasterio==1.3.2
+sudo apt install gdal-bin libgdal-dev libpq-dev
 
-sudo python3.10 -m pip install --upgrade gunicorn terracotta[recommended]
-sudo python3.10 -m pip install testresources
+# Install uv (https://docs.astral.sh/uv/)
+curl -LsSf https://astral.sh/uv/install.sh | sh
 
-# Create backend working directory
+# Create backend working directory and virtual environment
+# (uv downloads Python 3.10 if not installed)
 sudo mkdir -p /var/www/backend
 sudo chown -R :ubuntu /var/www/backend/
 sudo chmod -R 775 /var/www/backend/
+uv venv --python 3.10 /var/www/backend/.venv
 
 # Create backend service
 sudo touch /etc/systemd/system/backend.service
 # edit or copy from ./config/etc/systemd/system/backend.service
+# (ExecStart runs /var/www/backend/.venv/bin/gunicorn)
 ```
+
+The raster tileserver (terracotta) has its own venv, created by `provision.sh`
+at `/var/www/tileserver/raster/.venv`, which `terracotta.service` uses.
 
 Copy secret `PG*` variables for connection to database in EnvironmentFile as
 configured in backend.service `/var/www/backend/.env.prod`, something like:
@@ -147,8 +145,9 @@ PGPASSWORD=docker
 PGHOST=localhost
 ```
 
-Run `deploy.sh` locally to copy over the backend package, including Python
-package `requirements.txt`, install packages and start/restart service.
+Run `deploy.sh` locally to copy over the backend package, `pyproject.toml` and
+`uv.lock`, then install the locked packages into the server venv with
+`uv sync --frozen --no-dev` and restart the service.
 
 ```bash
 # Check status

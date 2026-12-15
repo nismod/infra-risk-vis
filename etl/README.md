@@ -4,7 +4,7 @@
 - Postgres database
   - schema defined in `../backend/backend/db/models.py`
 - Python, snakemake and other packages
-  - requirements in `../backend/Pipfile`
+  - requirements in `../backend/pyproject.toml`
 - [`jq`](https://stedolan.github.io/jq/)
 - [`geojson-polygon-labels`](https://github.com/andrewharvey/geojson-polygon-labels)
 - [`tippecanoe`](https://github.com/mapbox/tippecanoe)

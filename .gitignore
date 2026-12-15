@@ -24,6 +24,7 @@ public/**/*.csv
 TODO
 NOTES
 venv
+.venv
 
 # build
 build/

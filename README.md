@@ -95,7 +95,7 @@ Set up a postgres database and add connection details in `./backend/.env`.
 Run the api server:
 
     cd ./backend
-    pipenv run uvicorn backend.app.main:app --host localhost --port 8888
+    uv run uvicorn backend.app.main:app --host localhost --port 8888
 
 Alternatively, run `docker compose up` to run the API server in one container and
 postgres in another.
